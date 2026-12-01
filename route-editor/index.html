@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>校园跑路线与配速编辑器 (GPX / JSON)</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css';"
+  />
+  <style>
+    :root {
+      --bg: #0f1419;
+      --panel: #161d26;
+      --card: #1d2633;
+      --border: #2c3849;
+      --text: #e6edf3;
+      --muted: #8b9bb0;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+      font-size: 13px;
+      overflow: hidden;
+    }
+    .app {
+      display: grid;
+      grid-template-columns: 1fr 390px;
+      width: 100%;
+      height: 100%;
+    }
+    .map-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: #0b1016;
+    }
+    #map {
+      width: 100%;
+      height: 100%;
+    }
+    .map-hud {
+      position: absolute;
+      top: 12px;
+      left: 54px;
+      z-index: 800;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      pointer-events: none;
+    }
+    .hud-pill {
+      pointer-events: auto;
+      background: rgba(15, 20, 25, 0.88);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      color: var(--text);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .hud-pill select, .hud-pill input {
+      background: #0f1419;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 4px 7px;
+      font-size: 12px;
+    }
+    .hud-pill button {
+      background: var(--accent);
+      color: #07131a;
+      border: none;
+      border-radius: 5px;
+      padding: 4px 10px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .sidebar {
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      height: 100%;
+      overflow-y: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .card-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .row-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .field label {
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .field input, .field select, textarea {
+      width: 100%;
+      background: #10161e;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 12px;
+      font-family: inherit;
+    }
+    textarea {
+      resize: vertical;
+      min-height: 64px;
+      font-family: Consolas, Monaco, monospace;
+      font-size: 11px;
+    }
+    .btn-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    button.btn {
+      flex: 1;
+      min-width: 76px;
+      padding: 7px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: #233041;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.btn:hover { background: #2c3c52; }
+    button.btn.primary {
+      background: var(--accent);
+      color: #06131c;
+      border-color: var(--accent);
+    }
+    button.btn.primary:hover { filter: brightness(1.08); }
+    button.btn.success {
+      background: var(--accent-2);
+      color: #051b0d;
+      border-color: var(--accent-2);
+    }
+    button.btn.danger {
+      background: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.45);
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .stat {
+      background: #111821;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 9px;
+    }
+    .stat .k { font-size: 11px; color: var(--muted); }
+    .stat .v { font-size: 14px; font-weight: 700; margin-top: 2px; }
+    .ok { color: var(--accent-2); }
+    .warn { color: var(--warn); }
+    .bad { color: var(--danger); }
+    .wp-list {
+      max-height: 150px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .wp-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 5px 7px;
+      background: #111821;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 11px;
+    }
+    .wp-item code {
+      color: #cbd5e1;
+      font-family: Consolas, monospace;
+      font-size: 11px;
+    }
+    .wp-actions {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+    .wp-actions select, .wp-actions button {
+      background: #1c2532;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 2px 5px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .hint {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .checkbox-row input { width: auto; }
+    .node-icon {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #38bdf8;
+      color: #06131c;
+      font-weight: 700;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #fff;
+      box-shadow: 0 1px 5px rgba(0,0,0,0.6);
+    }
+    .node-icon.cp {
+      background: #ef4444;
+      color: #fff;
+      width: 26px;
+      height: 26px;
+      font-size: 11px;
+    }
+    #statusBar {
+      font-size: 11px;
+      color: var(--accent);
+      min-height: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="map-wrap">
+      <div class="map-hud">
+        <div class="hud-pill">
+          <label for="tileSelect">底图</label>
+          <select id="tileSelect">
+            <option value="esri_sat">Esri 最新卫星图 (WGS-84，含南操)</option>
+            <option value="tencent_vec">腾讯矢量图 (GCJ-02，与小程序同源)</option>
+            <option value="amap_vec">高德街道图 (GCJ-02)</option>
+            <option value="osm">OpenStreetMap (WGS-84)</option>
+          </select>
+        </div>
+        <div class="hud-pill">
+          <input id="jumpInput" type="text" placeholder="搜索学校或输入 纬度,经度" style="width: 205px;" />
+          <button id="jumpBtn" type="button">跳转</button>
+        </div>
+      </div>
+      <div id="map"></div>
+    </div>
+
+    <aside class="sidebar">
+      <h1>
+        <span>路线与配速编辑器</span>
+        <span class="badge" id="crsBadge">底图: GCJ-02</span>
+      </h1>
+      <div id="statusBar">左键点击地图添加路径点，拖动节点可微调位置。</div>
+
+      <section class="card">
+        <div class="card-title">
+          <span>1. 路径节点 (<span id="wpCount">0</span>)</span>
+          <span id="passLenLabel">单圈 0 m</span>
+        </div>
+        <div class="btn-row">
+          <button class="btn primary" id="loadShnuBtn" type="button">载入上师大奉贤 2km 预设</button>
+          <button class="btn" id="undoBtn" type="button">撤销上点</button>
+          <button class="btn" id="reverseBtn" type="button">反转方向</button>
+          <button class="btn danger" id="clearBtn" type="button">清空</button>
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="loopChk" />
+          <span>首尾闭合循环（适合单圈操场环线；上师大预设已含完整路线+南操圈，无需勾选）</span>
+        </label>
+        <div class="wp-list" id="wpList"></div>
+        <div class="hint">给经过的 4 个固定点标上 <b>CP1~CP4</b>，生成轨迹时会在打卡点 12m 内自动收拢横向偏移，保证精准踩点。</div>
+      </section>
+
+      <section class="card">
+        <div class="card-title"><span>2. 配速与防丢距参数</span></div>
+        <div class="row">
+          <div class="field">
+            <label>模式</label>
+            <select id="modeSel">
+              <option value="distance">按目标总里程 (km)</option>
+              <option value="laps">按循环圈数</option>
+            </select>
+          </div>
+          <div class="field" id="distField">
+            <label>目标里程 (km)</label>
+            <input type="number" id="targetKm" value="2.05" step="0.05" min="0.1" max="30" />
+          </div>
+          <div class="field" id="lapsField" style="display:none;">
+            <label>循环圈数</label>
+            <input type="number" id="lapsInput" value="5" step="1" min="1" max="50" />
+          </div>
+        </div>
+        <div class="row-3">
+          <div class="field">
+            <label>配速 (分)</label>
+            <input type="number" id="paceMin" value="4" min="2" max="15" />
+          </div>
+          <div class="field">
+            <label>配速 (秒)</label>
+            <input type="number" id="paceSec" value="15" min="0" max="59" />
+          </div>
+          <div class="field">
+            <label>采样间隔 (秒)</label>
+            <input type="number" id="intervalSec" value="1" min="1" max="5" />
+          </div>
+        </div>
+        <div class="row-3">
+          <div class="field">
+            <label>速度波动 (%)</label>
+            <input type="number" id="speedJitter" value="8" min="0" max="25" />
+          </div>
+          <div class="field">
+            <label>横向漂移 (m)</label>
+            <input type="number" id="lateralJitter" value="1.0" step="0.1" min="0" max="4" />
+          </div>
+          <div class="field">
+            <label>单步上限 (m)</label>
+            <input type="number" id="maxStepM" value="6.5" step="0.1" min="2" max="7" />
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label>导出坐标系</label>
+            <select id="outputCrs">
+              <option value="wgs84">WGS-84（手机/模拟器 GPX 标准）</option>
+              <option value="gcj02">GCJ-02（腾讯地图 / JS 直接注入）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>随机种子（换种子即可换轨迹细节）</label>
+            <div style="display:flex;gap:4px;">
+              <input type="number" id="seedInput" value="20261201" />
+              <button class="btn" id="randSeedBtn" type="button" style="flex:0 0 auto;min-width:54px;padding:4px 8px;">随机</button>
+            </div>
+          </div>
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="humanChk" checked />
+          <span>真人跑步模式（起步热身 + 弯道/4打卡点减速 + 体力漂移 + 多圈车道微偏）</span>
+        </label>
+        <div class="btn-row">
+          <button class="btn primary" id="previewBtn" type="button">生成 / 刷新模拟轨迹</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-title"><span>3. 小程序里程规则仿真 & 导出</span></div>
+        <div class="stats">
+          <div class="stat">
+            <div class="k">总点数 / 预计耗时</div>
+            <div class="v" id="statPoints">0 / 00:00</div>
+          </div>
+          <div class="stat">
+            <div class="k">实际距离 / 平均配速</div>
+            <div class="v" id="statDist">0.00 km</div>
+          </div>
+          <div class="stat">
+            <div class="k">小程序实算有效里程</div>
+            <div class="v ok" id="statAppKm">0.000 km</div>
+          </div>
+          <div class="stat">
+            <div class="k">最大单步 / &gt;7m丢点</div>
+            <div class="v ok" id="statDrop">0.0 m / 0</div>
+          </div>
+        </div>
+        <div class="hint" id="splitSummary">分段配速：生成后显示</div>
+        <div class="field">
+          <label>路线名称（导出文件名）</label>
+          <input type="text" id="routeName" value="campus_run_route" />
+        </div>
+        <div class="btn-row">
+          <button class="btn success" id="exportGpxBtn" type="button">导出 GPX 1.1</button>
+          <button class="btn primary" id="exportJsonBtn" type="button">导出 JSON</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-title"><span>4. 坐标批量导入 / GPX 导入</span></div>
+        <textarea id="bulkInput" placeholder="每行一个坐标，支持 纬度,经度 或 经度,纬度（按当前底图坐标系解析），也可点下方按钮导入 GPX 文件"></textarea>
+        <div class="btn-row">
+          <button class="btn" id="importTextBtn" type="button">解析文本建点</button>
+          <button class="btn" id="importGpxBtn" type="button">导入 GPX 文件</button>
+          <input type="file" id="gpxFileInput" accept=".gpx,.xml" style="display:none;" />
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <script src="./route-math.js"></script>
+  <script src="./shnu-preset.js"></script>
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';"
+  ></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'ephs_campus_route_draft_v2';
+      // Internal canonical waypoints are ALWAYS stored in WGS-84 so switching map CRS stays exact.
+      let waypointsWgs = [];
+      let currentLayerKey = 'esri_sat';
+      let lastTrack = null;
+
+      const LAYERS = {
+        esri_sat: {
+          crs: 'wgs84',
+          url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+          options: { maxZoom: 19, attribution: 'Esri World Imagery' }
+        },
+        tencent_vec: {
+          crs: 'gcj02',
+          url: 'https://rt{s}.map.gtimg.com/realtimerender?z={z}&x={x}&y={y}&type=vector&style=0',
+          options: { subdomains: ['0', '1', '2', '3'], tms: true, maxZoom: 18, attribution: 'Tencent Map' }
+        },
+        amap_vec: {
+          crs: 'gcj02',
+          url: 'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',
+          options: { subdomains: ['1', '2', '3', '4'], maxZoom: 19, attribution: 'Gaode Street' }
+        },
+        osm: {
+          crs: 'wgs84',
+          url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+          options: { maxZoom: 19, attribution: 'OpenStreetMap' }
+        }
+      };
+
+      const el = id => document.getElementById(id);
+      const setStatus = msg => { el('statusBar').textContent = msg; };
+
+      function activeMapCrs() {
+        return LAYERS[currentLayerKey].crs;
+      }
+
+      function toMapLatLng(wgsPt) {
+        const c = RouteMath.convertCoord(wgsPt.lat, wgsPt.lon, 'wgs84', activeMapCrs());
+        return [c.lat, c.lon];
+      }
+
+      function fromMapLatLng(lat, lon) {
+        return RouteMath.convertCoord(lat, lon, activeMapCrs(), 'wgs84');
+      }
+
+      function saveDraft() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            waypointsWgs,
+            currentLayerKey,
+            loop: el('loopChk').checked,
+            mode: el('modeSel').value,
+            targetKm: el('targetKm').value,
+            laps: el('lapsInput').value,
+            paceMin: el('paceMin').value,
+            paceSec: el('paceSec').value,
+            intervalSec: el('intervalSec').value,
+            speedJitter: el('speedJitter').value,
+            lateralJitter: el('lateralJitter').value,
+            maxStepM: el('maxStepM').value,
+            outputCrs: el('outputCrs').value,
+            seed: el('seedInput').value,
+            humanProfile: el('humanChk').checked,
+            routeName: el('routeName').value
+          }));
+        } catch (_) {}
+      }
+
+      function loadDraft() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const d = JSON.parse(raw);
+          if (Array.isArray(d.waypointsWgs)) waypointsWgs = d.waypointsWgs;
+          if (d.currentLayerKey && LAYERS[d.currentLayerKey]) currentLayerKey = d.currentLayerKey;
+          if (typeof d.loop === 'boolean') el('loopChk').checked = d.loop;
+          if (d.mode) el('modeSel').value = d.mode;
+          if (d.targetKm) el('targetKm').value = d.targetKm;
+          if (d.laps) el('lapsInput').value = d.laps;
+          if (d.paceMin) el('paceMin').value = d.paceMin;
+          if (d.paceSec != null) el('paceSec').value = d.paceSec;
+          if (d.intervalSec) el('intervalSec').value = d.intervalSec;
+          if (d.speedJitter != null) el('speedJitter').value = d.speedJitter;
+          if (d.lateralJitter != null) el('lateralJitter').value = d.lateralJitter;
+          if (d.maxStepM) el('maxStepM').value = d.maxStepM;
+          if (d.outputCrs) el('outputCrs').value = d.outputCrs;
+          if (d.seed) el('seedInput').value = d.seed;
+          if (typeof d.humanProfile === 'boolean') el('humanChk').checked = d.humanProfile;
+          if (d.routeName) el('routeName').value = d.routeName;
+          el('tileSelect').value = currentLayerKey;
+          syncModeUI();
+        } catch (_) {}
+      }
+
+      function syncModeUI() {
+        const isDist = el('modeSel').value === 'distance';
+        el('distField').style.display = isDist ? '' : 'none';
+        el('lapsField').style.display = isDist ? 'none' : '';
+      }
+
+      let map = null;
+      let tileLayer = null;
+      let baseLine = null;
+      let previewLine = null;
+      let markerLayer = null;
+
+      function initMap() {
+        if (typeof L === 'undefined') {
+          setStatus('Leaflet CDN 加载失败：你仍可在右侧「坐标批量导入」粘贴坐标并导出 GPX/JSON。');
+          return;
+        }
+        map = L.map('map', { zoomControl: true }).setView([30.8385, 121.5142], 17);
+        markerLayer = L.layerGroup().addTo(map);
+        baseLine = L.polyline([], { color: '#f59e0b', weight: 3, dashArray: '6, 6', opacity: 0.9 }).addTo(map);
+        previewLine = L.polyline([], { color: '#38bdf8', weight: 3, opacity: 0.85 }).addTo(map);
+        setTileLayer(currentLayerKey, false);
+
+        map.on('click', function (ev) {
+          const wgs = fromMapLatLng(ev.latlng.lat, ev.latlng.lng);
+          waypointsWgs.push({ lat: Number(wgs.lat.toFixed(7)), lon: Number(wgs.lon.toFixed(7)), checkpoint: null });
+          renderAll();
+          saveDraft();
+          setStatus('已添加节点 #' + waypointsWgs.length);
+        });
+      }
+
+      function setTileLayer(key, keepCenter) {
+        const oldCrs = activeMapCrs();
+        const center = map && keepCenter ? map.getCenter() : null;
+        currentLayerKey = key;
+        const spec = LAYERS[key];
+        el('crsBadge').textContent = '底图: ' + spec.crs.toUpperCase();
+        if (map) {
+          if (tileLayer) map.removeLayer(tileLayer);
+          tileLayer = L.tileLayer(spec.url, spec.options).addTo(map);
+          if (center && oldCrs !== spec.crs) {
+            const shifted = RouteMath.convertCoord(center.lat, center.lng, oldCrs, spec.crs);
+            map.setView([shifted.lat, shifted.lon], map.getZoom(), { animate: false });
+          }
+        }
+        renderAll();
+        saveDraft();
+      }
+
+      function renderMap() {
+        if (!map) return;
+        markerLayer.clearLayers();
+        const coords = waypointsWgs.map(toMapLatLng);
+        const lineCoords = coords.slice();
+        if (el('loopChk').checked && lineCoords.length >= 3) {
+          lineCoords.push(lineCoords[0]);
+        }
+        baseLine.setLatLngs(lineCoords);
+
+        waypointsWgs.forEach(function (wp, idx) {
+          const ll = toMapLatLng(wp);
+          const isCp = wp.checkpoint != null;
+          const icon = L.divIcon({
+            className: '',
+            html: '<div class="node-icon' + (isCp ? ' cp' : '') + '">' + (isCp ? 'C' + wp.checkpoint : idx + 1) + '</div>',
+            iconSize: isCp ? [26, 26] : [22, 22],
+            iconAnchor: isCp ? [13, 13] : [11, 11]
+          });
+          const marker = L.marker(ll, { icon, draggable: true }).addTo(markerLayer);
+          marker.on('dragend', function (e) {
+            const pos = e.target.getLatLng();
+            const wgs = fromMapLatLng(pos.lat, pos.lng);
+            waypointsWgs[idx].lat = Number(wgs.lat.toFixed(7));
+            waypointsWgs[idx].lon = Number(wgs.lon.toFixed(7));
+            renderAll();
+            saveDraft();
+          });
+          marker.on('contextmenu', function () {
+            waypointsWgs.splice(idx, 1);
+            renderAll();
+            saveDraft();
+          });
+        });
+
+        if (lastTrack && lastTrack.points.length > 1) {
+          const pCoords = lastTrack.points.map(function (p) {
+            const c = RouteMath.convertCoord(p.lat, p.lon, lastTrack.summary.outputCrs, activeMapCrs());
+            return [c.lat, c.lon];
+          });
+          previewLine.setLatLngs(pCoords);
+        } else {
+          previewLine.setLatLngs([]);
+        }
+      }
+
+      function renderWaypointList() {
+        el('wpCount').textContent = String(waypointsWgs.length);
+        const passM = RouteMath.polylineLengthMeters(waypointsWgs, el('loopChk').checked);
+        el('passLenLabel').textContent = '单圈 ' + Math.round(passM) + ' m';
+        const box = el('wpList');
+        if (!waypointsWgs.length) {
+          box.innerHTML = '<div class="hint">暂无节点，请在左侧地图点击绘制。</div>';
+          return;
+        }
+        box.innerHTML = waypointsWgs.map(function (wp, idx) {
+          const sel = [
+            '<option value="">普通点</option>',
+            '<option value="1"' + (wp.checkpoint === 1 ? ' selected' : '') + '>CP1 起点</option>',
+            '<option value="2"' + (wp.checkpoint === 2 ? ' selected' : '') + '>CP2 经2</option>',
+            '<option value="3"' + (wp.checkpoint === 3 ? ' selected' : '') + '>CP3 经3</option>',
+            '<option value="4"' + (wp.checkpoint === 4 ? ' selected' : '') + '>CP4 终点</option>'
+          ].join('');
+          return (
+            '<div class="wp-item">' +
+            '<span><b>#' + (idx + 1) + '</b> <code>' + wp.lat.toFixed(6) + ', ' + wp.lon.toFixed(6) + '</code></span>' +
+            '<span class="wp-actions">' +
+            '<select data-cp-idx="' + idx + '">' + sel + '</select>' +
+            '<button type="button" data-del-idx="' + idx + '">删</button>' +
+            '</span></div>'
+          );
+        }).join('');
+
+        box.querySelectorAll('[data-cp-idx]').forEach(function (s) {
+          s.addEventListener('change', function () {
+            const idx = Number(s.dataset.cpIdx);
+            waypointsWgs[idx].checkpoint = s.value ? Number(s.value) : null;
+            renderAll();
+            saveDraft();
+          });
+        });
+        box.querySelectorAll('[data-del-idx]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            waypointsWgs.splice(Number(b.dataset.delIdx), 1);
+            renderAll();
+            saveDraft();
+          });
+        });
+      }
+
+      function regeneratePreview() {
+        if (waypointsWgs.length < 2) {
+          lastTrack = null;
+          el('statPoints').textContent = '0 / 00:00';
+          el('statDist').textContent = '0.00 km';
+          el('statAppKm').textContent = '0.000 km';
+          el('statDrop').textContent = '0.0 m / 0';
+          return null;
+        }
+        try {
+          const paceSecPerKm = Number(el('paceMin').value || 5) * 60 + Number(el('paceSec').value || 0);
+          const result = RouteMath.generateTrack({
+            waypoints: waypointsWgs,
+            inputCrs: 'wgs84',
+            outputCrs: el('outputCrs').value,
+            loop: el('loopChk').checked,
+            mode: el('modeSel').value,
+            targetDistanceKm: Number(el('targetKm').value || 2.05),
+            laps: Number(el('lapsInput').value || 1),
+            paceSecPerKm: paceSecPerKm,
+            intervalSec: Number(el('intervalSec').value || 1),
+            speedJitterPct: Number(el('speedJitter').value || 0),
+            lateralJitterMeters: Number(el('lateralJitter').value || 0),
+            maxStepMeters: Number(el('maxStepM').value || 6.5),
+            humanProfile: el('humanChk').checked,
+            seed: Number(el('seedInput').value || 20261201)
+          });
+          lastTrack = result;
+          const s = result.summary;
+          const mm = Math.floor(s.durationSec / 60);
+          const ss = s.durationSec % 60;
+          el('statPoints').textContent = s.pointCount + ' / ' + mm + ':' + (ss < 10 ? '0' + ss : ss);
+          el('statDist').textContent = s.totalKm.toFixed(2) + ' km (' + RouteMath.formatPace(s.avgPaceSecPerKm) + ')';
+          el('statAppKm').textContent = s.appCountedKm.toFixed(3) + ' km';
+          const dropEl = el('statDrop');
+          dropEl.textContent = s.maxStepMeters.toFixed(2) + ' m / ' + s.appDroppedOver7m;
+          dropEl.className = 'v ' + (s.appDroppedOver7m > 0 || s.maxStepMeters > 7 ? 'bad' : 'ok');
+          const splitText = (result.splits || []).map(sp => sp.km + 'km: ' + RouteMath.formatPace(sp.paceSecPerKm)).join(' · ');
+          el('splitSummary').textContent = '速度 ' + s.minSpeedMps + '~' + s.maxSpeedMps + ' m/s | ' + (splitText || '—');
+          return result;
+        } catch (err) {
+          setStatus('生成失败：' + err.message);
+          return null;
+        }
+      }
+
+      function renderAll() {
+        renderWaypointList();
+        regeneratePreview();
+        renderMap();
+      }
+
+      function downloadFile(filename, content, mime) {
+        const blob = new Blob([content], { type: mime });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function () {
+          URL.revokeObjectURL(a.href);
+          a.remove();
+        }, 500);
+      }
+
+      async function handleJump() {
+        const raw = el('jumpInput').value.trim();
+        if (!raw || !map) return;
+        const coordMatch = raw.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,，\s]\s*(-?\d+(?:\.\d+)?)\s*$/);
+        if (coordMatch) {
+          let a = Number(coordMatch[1]);
+          let b = Number(coordMatch[2]);
+          // Auto-detect lon,lat vs lat,lon for China region (lon ~ 72..138, lat ~ 1..56)
+          let lat = a, lon = b;
+          if (a > 60 && b <= 60) { lon = a; lat = b; }
+          map.setView([lat, lon], 17);
+          setStatus('已跳转到坐标：' + lat.toFixed(6) + ', ' + lon.toFixed(6));
+          return;
+        }
+        setStatus('正在搜索地点：' + raw + ' ...');
+        try {
+          const resp = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(raw));
+          const list = await resp.json();
+          if (list && list.length > 0) {
+            const wgsLat = Number(list[0].lat);
+            const wgsLon = Number(list[0].lon);
+            const target = RouteMath.convertCoord(wgsLat, wgsLon, 'wgs84', activeMapCrs());
+            map.setView([target.lat, target.lon], 17);
+            setStatus('已定位到：' + list[0].display_name.slice(0, 48));
+          } else {
+            setStatus('未搜到该地点，可以直接在高德/百度地图复制“纬度,经度”粘贴到这里跳转。');
+          }
+        } catch (err) {
+          setStatus('地点搜索失败（网络受限），请直接输入“纬度,经度”跳转。');
+        }
+      }
+
+      // Wire events
+      el('tileSelect').addEventListener('change', function () {
+        setTileLayer(el('tileSelect').value, true);
+      });
+      el('jumpBtn').addEventListener('click', handleJump);
+      el('jumpInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') handleJump(); });
+      el('loadShnuBtn').addEventListener('click', function () {
+        if (!Array.isArray(window.SHNU_PRESET_WGS84)) return setStatus('未找到上师大预设文件。');
+        waypointsWgs = window.SHNU_PRESET_WGS84.map(p => Object.assign({}, p));
+        el('loopChk').checked = false;
+        el('modeSel').value = 'distance';
+        syncModeUI();
+        el('targetKm').value = '2.06';
+        el('paceMin').value = '4';
+        el('paceSec').value = '15';
+        el('speedJitter').value = '6.5';
+        el('lateralJitter').value = '0.75';
+        el('routeName').value = 'shnu_fengxian_2km';
+        renderAll();
+        saveDraft();
+        if (map && waypointsWgs.length) {
+          map.fitBounds(L.latLngBounds(waypointsWgs.map(toMapLatLng)).pad(0.12));
+        }
+        setStatus('已载入上师大奉贤校区 2km 预设路线（4 打卡点 + 南操场绕圈）。');
+      });
+      el('undoBtn').addEventListener('click', function () {
+        waypointsWgs.pop();
+        renderAll();
+        saveDraft();
+      });
+      el('reverseBtn').addEventListener('click', function () {
+        waypointsWgs.reverse();
+        renderAll();
+        saveDraft();
+      });
+      el('clearBtn').addEventListener('click', function () {
+        waypointsWgs = [];
+        lastTrack = null;
+        renderAll();
+        saveDraft();
+        setStatus('已清空路径点。');
+      });
+      el('modeSel').addEventListener('change', function () { syncModeUI(); renderAll(); saveDraft(); });
+      ['loopChk', 'targetKm', 'lapsInput', 'paceMin', 'paceSec', 'intervalSec', 'speedJitter', 'lateralJitter', 'maxStepM', 'outputCrs', 'seedInput', 'humanChk', 'routeName'].forEach(function (id) {
+        el(id).addEventListener('change', function () { renderAll(); saveDraft(); });
+      });
+      el('randSeedBtn').addEventListener('click', function () {
+        el('seedInput').value = String(Math.floor(10000000 + Math.random() * 89999999));
+        renderAll();
+        saveDraft();
+        setStatus('已切换随机种子：' + el('seedInput').value);
+      });
+      el('previewBtn').addEventListener('click', function () {
+        renderAll();
+        saveDraft();
+        if (lastTrack) setStatus('已刷新模拟轨迹：共 ' + lastTrack.summary.pointCount + ' 点，小程序实算 ' + lastTrack.summary.appCountedKm.toFixed(3) + ' km。');
+      });
+
+      el('exportGpxBtn').addEventListener('click', function () {
+        const track = regeneratePreview();
+        if (!track) return setStatus('请至少绘制 2 个路径点后再导出。');
+        const name = (el('routeName').value.trim() || 'campus_run_route').replace(/[^\w\u4e00-\u9fa5-]/g, '_');
+        const gpx = RouteMath.toGpx11(track, { name });
+        downloadFile(name + '_' + track.summary.outputCrs + '.gpx', gpx, 'application/gpx+xml;charset=utf-8');
+        setStatus('已导出 GPX 1.1（' + track.summary.outputCrs.toUpperCase() + '，' + track.summary.pointCount + ' 点）。');
+      });
+
+      el('exportJsonBtn').addEventListener('click', function () {
+        const track = regeneratePreview();
+        if (!track) return setStatus('请至少绘制 2 个路径点后再导出。');
+        const name = (el('routeName').value.trim() || 'campus_run_route').replace(/[^\w\u4e00-\u9fa5-]/g, '_');
+        const json = RouteMath.toJsonPayload(track, { name });
+        downloadFile(name + '_' + track.summary.outputCrs + '.json', json, 'application/json;charset=utf-8');
+        setStatus('已导出 JSON（' + track.summary.outputCrs.toUpperCase() + '，' + track.summary.pointCount + ' 点）。');
+      });
+
+      el('importTextBtn').addEventListener('click', function () {
+        const lines = el('bulkInput').value.split(/\r?\n/);
+        const parsed = [];
+        for (const line of lines) {
+          const m = line.match(/(-?\d+(?:\.\d+)?)\s*[,，\s]\s*(-?\d+(?:\.\d+)?)/);
+          if (!m) continue;
+          let a = Number(m[1]), b = Number(m[2]);
+          let lat = a, lon = b;
+          if (a > 60 && b <= 60) { lon = a; lat = b; }
+          const wgs = fromMapLatLng(lat, lon);
+          parsed.push({ lat: Number(wgs.lat.toFixed(7)), lon: Number(wgs.lon.toFixed(7)), checkpoint: null });
+        }
+        if (!parsed.length) return setStatus('未识别到有效经纬度行。');
+        waypointsWgs = parsed;
+        renderAll();
+        saveDraft();
+        if (map && waypointsWgs.length) {
+          const bounds = L.latLngBounds(waypointsWgs.map(toMapLatLng));
+          map.fitBounds(bounds.pad(0.2));
+        }
+        setStatus('已导入 ' + parsed.length + ' 个路径点。');
+      });
+
+      el('importGpxBtn').addEventListener('click', function () { el('gpxFileInput').click(); });
+      el('gpxFileInput').addEventListener('change', function (e) {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function () {
+          const pts = RouteMath.parseGpx(String(reader.result || ''));
+          if (!pts.length) return setStatus('GPX 中未找到 trkpt / rtept 节点。');
+          // Standard GPX is WGS-84.
+          waypointsWgs = pts.map(p => ({ lat: Number(p.lat.toFixed(7)), lon: Number(p.lon.toFixed(7)), checkpoint: null }));
+          renderAll();
+          saveDraft();
+          if (map) {
+            const bounds = L.latLngBounds(waypointsWgs.map(toMapLatLng));
+            map.fitBounds(bounds.pad(0.2));
+          }
+          setStatus('已从 GPX 导入 ' + pts.length + ' 个节点。');
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      loadDraft();
+      initMap();
+      renderAll();
+      if (map && waypointsWgs.length >= 2) {
+        map.fitBounds(L.latLngBounds(waypointsWgs.map(toMapLatLng)).pad(0.2));
+      }
+    })();
+  </script>
+</body>
+</html>

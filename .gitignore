@@ -1,0 +1,23 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Local agent / temporary artifacts
+.agent/
+tmp/
+*.log
+
+# Reverse-engineering / third-party archives (never commit)
+*.wxapkg
+wx[0-9a-f]*/
+
+# Node / Python
+node_modules/
+__pycache__/
+*.pyc
+.venv/

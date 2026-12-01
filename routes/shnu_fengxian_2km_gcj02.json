@@ -1,0 +1,4256 @@
+{
+  "meta": {
+    "name": "SHNU_Fengxian_2km_Human_GCJ02"
+  },
+  "summary": {
+    "pointCount": 523,
+    "passLengthMeters": 2305.35,
+    "totalMeters": 2048.93,
+    "totalKm": 2.0489,
+    "durationSec": 522,
+    "avgPaceSecPerKm": 254.8,
+    "minSpeedMps": 1.24,
+    "maxSpeedMps": 4.47,
+    "maxStepMeters": 4.476,
+    "appCountedKm": 2.0473,
+    "appDroppedOver7m": 0,
+    "appRejectedSteps": 0,
+    "humanProfile": true,
+    "seed": 20261201,
+    "inputCrs": "wgs84",
+    "outputCrs": "gcj02",
+    "intervalSec": 1
+  },
+  "splits": [
+    {
+      "km": 1,
+      "distanceMeters": 1003.4,
+      "durationSec": 265,
+      "paceSecPerKm": 264.1
+    },
+    {
+      "km": 2,
+      "distanceMeters": 1000.2,
+      "durationSec": 244,
+      "paceSecPerKm": 244
+    },
+    {
+      "km": 2.05,
+      "distanceMeters": 45.3,
+      "durationSec": 13,
+      "paceSecPerKm": 287
+    }
+  ],
+  "checkpoints": [
+    {
+      "checkpoint": 1,
+      "name": "经1",
+      "lat": 30.8377315,
+      "lon": 121.5181483
+    },
+    {
+      "checkpoint": 2,
+      "name": "经2",
+      "lat": 30.8350045,
+      "lon": 121.5208423
+    },
+    {
+      "checkpoint": 3,
+      "name": "经3",
+      "lat": 30.8360323,
+      "lon": 121.5192601
+    },
+    {
+      "checkpoint": 4,
+      "name": "终",
+      "lat": 30.8354659,
+      "lon": 121.5174961
+    }
+  ],
+  "points": [
+    {
+      "latitude": 30.8372014,
+      "longitude": 121.5166088,
+      "timestamp": 1796135720919,
+      "time": "2026-12-01T14:35:20.919Z",
+      "speed": 3.312,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8372084,
+      "longitude": 121.516643,
+      "timestamp": 1796135721919,
+      "time": "2026-12-01T14:35:21.919Z",
+      "speed": 3.367,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.837218,
+      "longitude": 121.5166761,
+      "timestamp": 1796135722919,
+      "time": "2026-12-01T14:35:22.919Z",
+      "speed": 3.359,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.837228,
+      "longitude": 121.5167093,
+      "timestamp": 1796135723919,
+      "time": "2026-12-01T14:35:23.919Z",
+      "speed": 3.377,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8372384,
+      "longitude": 121.5167426,
+      "timestamp": 1796135724919,
+      "time": "2026-12-01T14:35:24.919Z",
+      "speed": 3.399,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8372489,
+      "longitude": 121.5167761,
+      "timestamp": 1796135725919,
+      "time": "2026-12-01T14:35:25.919Z",
+      "speed": 3.421,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8372625,
+      "longitude": 121.5168088,
+      "timestamp": 1796135726919,
+      "time": "2026-12-01T14:35:26.919Z",
+      "speed": 3.486,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8372758,
+      "longitude": 121.5168423,
+      "timestamp": 1796135727919,
+      "time": "2026-12-01T14:35:27.919Z",
+      "speed": 3.543,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8372891,
+      "longitude": 121.5168765,
+      "timestamp": 1796135728919,
+      "time": "2026-12-01T14:35:28.919Z",
+      "speed": 3.596,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8373022,
+      "longitude": 121.5169113,
+      "timestamp": 1796135729919,
+      "time": "2026-12-01T14:35:29.919Z",
+      "speed": 3.65,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8373153,
+      "longitude": 121.5169469,
+      "timestamp": 1796135730919,
+      "time": "2026-12-01T14:35:30.919Z",
+      "speed": 3.719,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8373285,
+      "longitude": 121.5169831,
+      "timestamp": 1796135731919,
+      "time": "2026-12-01T14:35:31.919Z",
+      "speed": 3.777,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8373418,
+      "longitude": 121.5170198,
+      "timestamp": 1796135732919,
+      "time": "2026-12-01T14:35:32.919Z",
+      "speed": 3.823,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8373552,
+      "longitude": 121.517057,
+      "timestamp": 1796135733919,
+      "time": "2026-12-01T14:35:33.919Z",
+      "speed": 3.871,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8373686,
+      "longitude": 121.5170948,
+      "timestamp": 1796135734919,
+      "time": "2026-12-01T14:35:34.919Z",
+      "speed": 3.926,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8373822,
+      "longitude": 121.5171332,
+      "timestamp": 1796135735919,
+      "time": "2026-12-01T14:35:35.919Z",
+      "speed": 3.986,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8373958,
+      "longitude": 121.5171721,
+      "timestamp": 1796135736919,
+      "time": "2026-12-01T14:35:36.919Z",
+      "speed": 4.033,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8374096,
+      "longitude": 121.5172116,
+      "timestamp": 1796135737919,
+      "time": "2026-12-01T14:35:37.919Z",
+      "speed": 4.087,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8374225,
+      "longitude": 121.5172517,
+      "timestamp": 1796135738919,
+      "time": "2026-12-01T14:35:38.919Z",
+      "speed": 4.117,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8374357,
+      "longitude": 121.517292,
+      "timestamp": 1796135739919,
+      "time": "2026-12-01T14:35:39.919Z",
+      "speed": 4.137,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8374489,
+      "longitude": 121.5173322,
+      "timestamp": 1796135740919,
+      "time": "2026-12-01T14:35:40.919Z",
+      "speed": 4.131,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8374622,
+      "longitude": 121.5173724,
+      "timestamp": 1796135741919,
+      "time": "2026-12-01T14:35:41.919Z",
+      "speed": 4.13,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8374756,
+      "longitude": 121.5174122,
+      "timestamp": 1796135742919,
+      "time": "2026-12-01T14:35:42.919Z",
+      "speed": 4.108,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8374889,
+      "longitude": 121.5174522,
+      "timestamp": 1796135743919,
+      "time": "2026-12-01T14:35:43.919Z",
+      "speed": 4.115,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8375025,
+      "longitude": 121.5174917,
+      "timestamp": 1796135744919,
+      "time": "2026-12-01T14:35:44.919Z",
+      "speed": 4.082,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8375162,
+      "longitude": 121.5175313,
+      "timestamp": 1796135745919,
+      "time": "2026-12-01T14:35:45.919Z",
+      "speed": 4.094,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8375297,
+      "longitude": 121.5175707,
+      "timestamp": 1796135746919,
+      "time": "2026-12-01T14:35:46.919Z",
+      "speed": 4.077,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8375432,
+      "longitude": 121.5176101,
+      "timestamp": 1796135747919,
+      "time": "2026-12-01T14:35:47.919Z",
+      "speed": 4.071,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8375569,
+      "longitude": 121.5176494,
+      "timestamp": 1796135748919,
+      "time": "2026-12-01T14:35:48.919Z",
+      "speed": 4.07,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8375707,
+      "longitude": 121.5176889,
+      "timestamp": 1796135749919,
+      "time": "2026-12-01T14:35:49.919Z",
+      "speed": 4.091,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8375838,
+      "longitude": 121.5177289,
+      "timestamp": 1796135750919,
+      "time": "2026-12-01T14:35:50.919Z",
+      "speed": 4.108,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8375971,
+      "longitude": 121.5177688,
+      "timestamp": 1796135751919,
+      "time": "2026-12-01T14:35:51.919Z",
+      "speed": 4.114,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8376104,
+      "longitude": 121.5178087,
+      "timestamp": 1796135752919,
+      "time": "2026-12-01T14:35:52.919Z",
+      "speed": 4.104,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8376239,
+      "longitude": 121.5178485,
+      "timestamp": 1796135753919,
+      "time": "2026-12-01T14:35:53.919Z",
+      "speed": 4.109,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8376376,
+      "longitude": 121.5178886,
+      "timestamp": 1796135754919,
+      "time": "2026-12-01T14:35:54.919Z",
+      "speed": 4.14,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8376513,
+      "longitude": 121.5179288,
+      "timestamp": 1796135755919,
+      "time": "2026-12-01T14:35:55.919Z",
+      "speed": 4.153,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8376654,
+      "longitude": 121.5179689,
+      "timestamp": 1796135756919,
+      "time": "2026-12-01T14:35:56.919Z",
+      "speed": 4.161,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8376796,
+      "longitude": 121.5180092,
+      "timestamp": 1796135757919,
+      "time": "2026-12-01T14:35:57.919Z",
+      "speed": 4.177,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.837694,
+      "longitude": 121.518049,
+      "timestamp": 1796135758919,
+      "time": "2026-12-01T14:35:58.919Z",
+      "speed": 4.145,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.837707,
+      "longitude": 121.5180833,
+      "timestamp": 1796135759919,
+      "time": "2026-12-01T14:35:59.919Z",
+      "speed": 3.597,
+      "nearCheckpoint": 1
+    },
+    {
+      "latitude": 30.8377165,
+      "longitude": 121.5181085,
+      "timestamp": 1796135760919,
+      "time": "2026-12-01T14:36:00.919Z",
+      "speed": 2.644,
+      "nearCheckpoint": 1
+    },
+    {
+      "latitude": 30.8377237,
+      "longitude": 121.5181277,
+      "timestamp": 1796135761919,
+      "time": "2026-12-01T14:36:01.919Z",
+      "speed": 2.012,
+      "nearCheckpoint": 1
+    },
+    {
+      "latitude": 30.8377299,
+      "longitude": 121.5181442,
+      "timestamp": 1796135762919,
+      "time": "2026-12-01T14:36:02.919Z",
+      "speed": 1.722,
+      "nearCheckpoint": 1
+    },
+    {
+      "latitude": 30.8377239,
+      "longitude": 121.518157,
+      "timestamp": 1796135763919,
+      "time": "2026-12-01T14:36:03.919Z",
+      "speed": 1.397,
+      "nearCheckpoint": 1
+    },
+    {
+      "latitude": 30.837713,
+      "longitude": 121.5181689,
+      "timestamp": 1796135764919,
+      "time": "2026-12-01T14:36:04.919Z",
+      "speed": 1.66,
+      "nearCheckpoint": 1
+    },
+    {
+      "latitude": 30.8377008,
+      "longitude": 121.5181818,
+      "timestamp": 1796135765919,
+      "time": "2026-12-01T14:36:05.919Z",
+      "speed": 1.832,
+      "nearCheckpoint": 1
+    },
+    {
+      "latitude": 30.8376863,
+      "longitude": 121.5181971,
+      "timestamp": 1796135766919,
+      "time": "2026-12-01T14:36:06.919Z",
+      "speed": 2.182,
+      "nearCheckpoint": 1
+    },
+    {
+      "latitude": 30.8376677,
+      "longitude": 121.5182163,
+      "timestamp": 1796135767919,
+      "time": "2026-12-01T14:36:07.919Z",
+      "speed": 2.759,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8376443,
+      "longitude": 121.5182419,
+      "timestamp": 1796135768919,
+      "time": "2026-12-01T14:36:08.919Z",
+      "speed": 3.575,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.837618,
+      "longitude": 121.5182744,
+      "timestamp": 1796135769919,
+      "time": "2026-12-01T14:36:09.919Z",
+      "speed": 4.27,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8375906,
+      "longitude": 121.5183085,
+      "timestamp": 1796135770919,
+      "time": "2026-12-01T14:36:10.919Z",
+      "speed": 4.468,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8375633,
+      "longitude": 121.5183426,
+      "timestamp": 1796135771919,
+      "time": "2026-12-01T14:36:11.919Z",
+      "speed": 4.45,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8375361,
+      "longitude": 121.5183767,
+      "timestamp": 1796135772919,
+      "time": "2026-12-01T14:36:12.919Z",
+      "speed": 4.452,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8375088,
+      "longitude": 121.5184109,
+      "timestamp": 1796135773919,
+      "time": "2026-12-01T14:36:13.919Z",
+      "speed": 4.465,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8374817,
+      "longitude": 121.5184455,
+      "timestamp": 1796135774919,
+      "time": "2026-12-01T14:36:14.919Z",
+      "speed": 4.473,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8374548,
+      "longitude": 121.5184798,
+      "timestamp": 1796135775919,
+      "time": "2026-12-01T14:36:15.919Z",
+      "speed": 4.437,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8374279,
+      "longitude": 121.518514,
+      "timestamp": 1796135776919,
+      "time": "2026-12-01T14:36:16.919Z",
+      "speed": 4.435,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8374012,
+      "longitude": 121.518548,
+      "timestamp": 1796135777919,
+      "time": "2026-12-01T14:36:17.919Z",
+      "speed": 4.403,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8373744,
+      "longitude": 121.518582,
+      "timestamp": 1796135778919,
+      "time": "2026-12-01T14:36:18.919Z",
+      "speed": 4.414,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8373476,
+      "longitude": 121.5186159,
+      "timestamp": 1796135779919,
+      "time": "2026-12-01T14:36:19.919Z",
+      "speed": 4.404,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8373206,
+      "longitude": 121.5186495,
+      "timestamp": 1796135780919,
+      "time": "2026-12-01T14:36:20.919Z",
+      "speed": 4.398,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8372939,
+      "longitude": 121.518683,
+      "timestamp": 1796135781919,
+      "time": "2026-12-01T14:36:21.919Z",
+      "speed": 4.365,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8372673,
+      "longitude": 121.5187164,
+      "timestamp": 1796135782919,
+      "time": "2026-12-01T14:36:22.919Z",
+      "speed": 4.357,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8372409,
+      "longitude": 121.5187495,
+      "timestamp": 1796135783919,
+      "time": "2026-12-01T14:36:23.919Z",
+      "speed": 4.32,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8372147,
+      "longitude": 121.5187825,
+      "timestamp": 1796135784919,
+      "time": "2026-12-01T14:36:24.919Z",
+      "speed": 4.298,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8371885,
+      "longitude": 121.5188153,
+      "timestamp": 1796135785919,
+      "time": "2026-12-01T14:36:25.919Z",
+      "speed": 4.277,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8371633,
+      "longitude": 121.5188489,
+      "timestamp": 1796135786919,
+      "time": "2026-12-01T14:36:26.919Z",
+      "speed": 4.267,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8371381,
+      "longitude": 121.518882,
+      "timestamp": 1796135787919,
+      "time": "2026-12-01T14:36:27.919Z",
+      "speed": 4.224,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8371128,
+      "longitude": 121.5189138,
+      "timestamp": 1796135788919,
+      "time": "2026-12-01T14:36:28.919Z",
+      "speed": 4.147,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8370866,
+      "longitude": 121.5189449,
+      "timestamp": 1796135789919,
+      "time": "2026-12-01T14:36:29.919Z",
+      "speed": 4.163,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8370603,
+      "longitude": 121.518976,
+      "timestamp": 1796135790919,
+      "time": "2026-12-01T14:36:30.919Z",
+      "speed": 4.176,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8370338,
+      "longitude": 121.5190072,
+      "timestamp": 1796135791919,
+      "time": "2026-12-01T14:36:31.919Z",
+      "speed": 4.186,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8370077,
+      "longitude": 121.5190384,
+      "timestamp": 1796135792919,
+      "time": "2026-12-01T14:36:32.919Z",
+      "speed": 4.166,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8369814,
+      "longitude": 121.5190695,
+      "timestamp": 1796135793919,
+      "time": "2026-12-01T14:36:33.919Z",
+      "speed": 4.174,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8369564,
+      "longitude": 121.5190991,
+      "timestamp": 1796135794919,
+      "time": "2026-12-01T14:36:34.919Z",
+      "speed": 3.97,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8369334,
+      "longitude": 121.5191263,
+      "timestamp": 1796135795919,
+      "time": "2026-12-01T14:36:35.919Z",
+      "speed": 3.648,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8369058,
+      "longitude": 121.5191322,
+      "timestamp": 1796135796919,
+      "time": "2026-12-01T14:36:36.919Z",
+      "speed": 3.115,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8368739,
+      "longitude": 121.519139,
+      "timestamp": 1796135797919,
+      "time": "2026-12-01T14:36:37.919Z",
+      "speed": 3.609,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8368394,
+      "longitude": 121.5191477,
+      "timestamp": 1796135798919,
+      "time": "2026-12-01T14:36:38.919Z",
+      "speed": 3.921,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8368028,
+      "longitude": 121.5191565,
+      "timestamp": 1796135799919,
+      "time": "2026-12-01T14:36:39.919Z",
+      "speed": 4.155,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8367658,
+      "longitude": 121.5191651,
+      "timestamp": 1796135800919,
+      "time": "2026-12-01T14:36:40.919Z",
+      "speed": 4.198,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8367289,
+      "longitude": 121.5191735,
+      "timestamp": 1796135801919,
+      "time": "2026-12-01T14:36:41.919Z",
+      "speed": 4.186,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8366918,
+      "longitude": 121.5191817,
+      "timestamp": 1796135802919,
+      "time": "2026-12-01T14:36:42.919Z",
+      "speed": 4.196,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8366544,
+      "longitude": 121.5191899,
+      "timestamp": 1796135803919,
+      "time": "2026-12-01T14:36:43.919Z",
+      "speed": 4.227,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8366166,
+      "longitude": 121.519194,
+      "timestamp": 1796135804919,
+      "time": "2026-12-01T14:36:44.919Z",
+      "speed": 4.223,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8365783,
+      "longitude": 121.5191954,
+      "timestamp": 1796135805919,
+      "time": "2026-12-01T14:36:45.919Z",
+      "speed": 4.264,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8365398,
+      "longitude": 121.5191974,
+      "timestamp": 1796135806919,
+      "time": "2026-12-01T14:36:46.919Z",
+      "speed": 4.288,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8365012,
+      "longitude": 121.5191998,
+      "timestamp": 1796135807919,
+      "time": "2026-12-01T14:36:47.919Z",
+      "speed": 4.305,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8364624,
+      "longitude": 121.5192025,
+      "timestamp": 1796135808919,
+      "time": "2026-12-01T14:36:48.919Z",
+      "speed": 4.324,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8364235,
+      "longitude": 121.5192054,
+      "timestamp": 1796135809919,
+      "time": "2026-12-01T14:36:49.919Z",
+      "speed": 4.338,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8363847,
+      "longitude": 121.5192106,
+      "timestamp": 1796135810919,
+      "time": "2026-12-01T14:36:50.919Z",
+      "speed": 4.338,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8363459,
+      "longitude": 121.5192156,
+      "timestamp": 1796135811919,
+      "time": "2026-12-01T14:36:51.919Z",
+      "speed": 4.341,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8363069,
+      "longitude": 121.5192204,
+      "timestamp": 1796135812919,
+      "time": "2026-12-01T14:36:52.919Z",
+      "speed": 4.367,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8362678,
+      "longitude": 121.5192256,
+      "timestamp": 1796135813919,
+      "time": "2026-12-01T14:36:53.919Z",
+      "speed": 4.375,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8362288,
+      "longitude": 121.5192306,
+      "timestamp": 1796135814919,
+      "time": "2026-12-01T14:36:54.919Z",
+      "speed": 4.365,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8361899,
+      "longitude": 121.5192355,
+      "timestamp": 1796135815919,
+      "time": "2026-12-01T14:36:55.919Z",
+      "speed": 4.345,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8361512,
+      "longitude": 121.5192404,
+      "timestamp": 1796135816919,
+      "time": "2026-12-01T14:36:56.919Z",
+      "speed": 4.335,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8361126,
+      "longitude": 121.5192466,
+      "timestamp": 1796135817919,
+      "time": "2026-12-01T14:36:57.919Z",
+      "speed": 4.33,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.836075,
+      "longitude": 121.519253,
+      "timestamp": 1796135818919,
+      "time": "2026-12-01T14:36:58.919Z",
+      "speed": 4.231,
+      "nearCheckpoint": 3
+    },
+    {
+      "latitude": 30.836041,
+      "longitude": 121.5192586,
+      "timestamp": 1796135819919,
+      "time": "2026-12-01T14:36:59.919Z",
+      "speed": 3.812,
+      "nearCheckpoint": 3
+    },
+    {
+      "latitude": 30.8360165,
+      "longitude": 121.5192796,
+      "timestamp": 1796135820919,
+      "time": "2026-12-01T14:37:00.919Z",
+      "speed": 3.386,
+      "nearCheckpoint": 3
+    },
+    {
+      "latitude": 30.8359942,
+      "longitude": 121.5193073,
+      "timestamp": 1796135821919,
+      "time": "2026-12-01T14:37:01.919Z",
+      "speed": 3.629,
+      "nearCheckpoint": 3
+    },
+    {
+      "latitude": 30.8359697,
+      "longitude": 121.5193368,
+      "timestamp": 1796135822919,
+      "time": "2026-12-01T14:37:02.919Z",
+      "speed": 3.92,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359438,
+      "longitude": 121.5193691,
+      "timestamp": 1796135823919,
+      "time": "2026-12-01T14:37:03.919Z",
+      "speed": 4.232,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359184,
+      "longitude": 121.5194022,
+      "timestamp": 1796135824919,
+      "time": "2026-12-01T14:37:04.919Z",
+      "speed": 4.239,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358932,
+      "longitude": 121.5194353,
+      "timestamp": 1796135825919,
+      "time": "2026-12-01T14:37:05.919Z",
+      "speed": 4.221,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358682,
+      "longitude": 121.5194682,
+      "timestamp": 1796135826919,
+      "time": "2026-12-01T14:37:06.919Z",
+      "speed": 4.199,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358456,
+      "longitude": 121.5195052,
+      "timestamp": 1796135827919,
+      "time": "2026-12-01T14:37:07.919Z",
+      "speed": 4.346,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358311,
+      "longitude": 121.5195449,
+      "timestamp": 1796135828919,
+      "time": "2026-12-01T14:37:08.919Z",
+      "speed": 4.137,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358166,
+      "longitude": 121.5195844,
+      "timestamp": 1796135829919,
+      "time": "2026-12-01T14:37:09.919Z",
+      "speed": 4.11,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358022,
+      "longitude": 121.5196238,
+      "timestamp": 1796135830919,
+      "time": "2026-12-01T14:37:10.919Z",
+      "speed": 4.101,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8357879,
+      "longitude": 121.5196629,
+      "timestamp": 1796135831919,
+      "time": "2026-12-01T14:37:11.919Z",
+      "speed": 4.068,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8357738,
+      "longitude": 121.5197017,
+      "timestamp": 1796135832919,
+      "time": "2026-12-01T14:37:12.919Z",
+      "speed": 4.033,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8357597,
+      "longitude": 121.5197404,
+      "timestamp": 1796135833919,
+      "time": "2026-12-01T14:37:13.919Z",
+      "speed": 4.021,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.835745,
+      "longitude": 121.5197786,
+      "timestamp": 1796135834919,
+      "time": "2026-12-01T14:37:14.919Z",
+      "speed": 4.015,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8357304,
+      "longitude": 121.519817,
+      "timestamp": 1796135835919,
+      "time": "2026-12-01T14:37:15.919Z",
+      "speed": 4.021,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8357191,
+      "longitude": 121.5198581,
+      "timestamp": 1796135836919,
+      "time": "2026-12-01T14:37:16.919Z",
+      "speed": 4.13,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8357091,
+      "longitude": 121.5198981,
+      "timestamp": 1796135837919,
+      "time": "2026-12-01T14:37:17.919Z",
+      "speed": 3.986,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356991,
+      "longitude": 121.5199379,
+      "timestamp": 1796135838919,
+      "time": "2026-12-01T14:37:18.919Z",
+      "speed": 3.979,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356893,
+      "longitude": 121.5199776,
+      "timestamp": 1796135839919,
+      "time": "2026-12-01T14:37:19.919Z",
+      "speed": 3.96,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356823,
+      "longitude": 121.5200184,
+      "timestamp": 1796135840919,
+      "time": "2026-12-01T14:37:20.919Z",
+      "speed": 3.98,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356748,
+      "longitude": 121.5200589,
+      "timestamp": 1796135841919,
+      "time": "2026-12-01T14:37:21.919Z",
+      "speed": 3.975,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356669,
+      "longitude": 121.5200995,
+      "timestamp": 1796135842919,
+      "time": "2026-12-01T14:37:22.919Z",
+      "speed": 3.985,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356586,
+      "longitude": 121.5201399,
+      "timestamp": 1796135843919,
+      "time": "2026-12-01T14:37:23.919Z",
+      "speed": 3.979,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.83565,
+      "longitude": 121.5201803,
+      "timestamp": 1796135844919,
+      "time": "2026-12-01T14:37:24.919Z",
+      "speed": 3.989,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356409,
+      "longitude": 121.5202206,
+      "timestamp": 1796135845919,
+      "time": "2026-12-01T14:37:25.919Z",
+      "speed": 3.999,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356284,
+      "longitude": 121.5202598,
+      "timestamp": 1796135846919,
+      "time": "2026-12-01T14:37:26.919Z",
+      "speed": 4.007,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356161,
+      "longitude": 121.5202993,
+      "timestamp": 1796135847919,
+      "time": "2026-12-01T14:37:27.919Z",
+      "speed": 4.022,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356041,
+      "longitude": 121.5203394,
+      "timestamp": 1796135848919,
+      "time": "2026-12-01T14:37:28.919Z",
+      "speed": 4.063,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8355922,
+      "longitude": 121.5203796,
+      "timestamp": 1796135849919,
+      "time": "2026-12-01T14:37:29.919Z",
+      "speed": 4.071,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8355806,
+      "longitude": 121.5204198,
+      "timestamp": 1796135850919,
+      "time": "2026-12-01T14:37:30.919Z",
+      "speed": 4.063,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8355699,
+      "longitude": 121.5204571,
+      "timestamp": 1796135851919,
+      "time": "2026-12-01T14:37:31.919Z",
+      "speed": 3.764,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8355632,
+      "longitude": 121.5204851,
+      "timestamp": 1796135852919,
+      "time": "2026-12-01T14:37:32.919Z",
+      "speed": 2.794,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8355348,
+      "longitude": 121.5204961,
+      "timestamp": 1796135853919,
+      "time": "2026-12-01T14:37:33.919Z",
+      "speed": 3.319,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8355047,
+      "longitude": 121.5205074,
+      "timestamp": 1796135854919,
+      "time": "2026-12-01T14:37:34.919Z",
+      "speed": 3.517,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8354713,
+      "longitude": 121.5205197,
+      "timestamp": 1796135855919,
+      "time": "2026-12-01T14:37:35.919Z",
+      "speed": 3.901,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8354352,
+      "longitude": 121.5205326,
+      "timestamp": 1796135856919,
+      "time": "2026-12-01T14:37:36.919Z",
+      "speed": 4.195,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.835399,
+      "longitude": 121.5205455,
+      "timestamp": 1796135857919,
+      "time": "2026-12-01T14:37:37.919Z",
+      "speed": 4.213,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8353619,
+      "longitude": 121.5205562,
+      "timestamp": 1796135858919,
+      "time": "2026-12-01T14:37:38.919Z",
+      "speed": 4.25,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8353247,
+      "longitude": 121.5205673,
+      "timestamp": 1796135859919,
+      "time": "2026-12-01T14:37:39.919Z",
+      "speed": 4.269,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8352873,
+      "longitude": 121.5205787,
+      "timestamp": 1796135860919,
+      "time": "2026-12-01T14:37:40.919Z",
+      "speed": 4.294,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8352499,
+      "longitude": 121.5205906,
+      "timestamp": 1796135861919,
+      "time": "2026-12-01T14:37:41.919Z",
+      "speed": 4.314,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8352135,
+      "longitude": 121.5206048,
+      "timestamp": 1796135862919,
+      "time": "2026-12-01T14:37:42.919Z",
+      "speed": 4.274,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.835177,
+      "longitude": 121.5206191,
+      "timestamp": 1796135863919,
+      "time": "2026-12-01T14:37:43.919Z",
+      "speed": 4.28,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8351407,
+      "longitude": 121.5206339,
+      "timestamp": 1796135864919,
+      "time": "2026-12-01T14:37:44.919Z",
+      "speed": 4.278,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8351044,
+      "longitude": 121.5206488,
+      "timestamp": 1796135865919,
+      "time": "2026-12-01T14:37:45.919Z",
+      "speed": 4.272,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8350683,
+      "longitude": 121.5206636,
+      "timestamp": 1796135866919,
+      "time": "2026-12-01T14:37:46.919Z",
+      "speed": 4.258,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8350321,
+      "longitude": 121.5206784,
+      "timestamp": 1796135867919,
+      "time": "2026-12-01T14:37:47.919Z",
+      "speed": 4.265,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8349988,
+      "longitude": 121.5206921,
+      "timestamp": 1796135868919,
+      "time": "2026-12-01T14:37:48.919Z",
+      "speed": 3.931,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8349702,
+      "longitude": 121.5207038,
+      "timestamp": 1796135869919,
+      "time": "2026-12-01T14:37:49.919Z",
+      "speed": 3.367,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8349686,
+      "longitude": 121.5207405,
+      "timestamp": 1796135870919,
+      "time": "2026-12-01T14:37:50.919Z",
+      "speed": 3.529,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8349779,
+      "longitude": 121.520767,
+      "timestamp": 1796135871919,
+      "time": "2026-12-01T14:37:51.919Z",
+      "speed": 2.748,
+      "nearCheckpoint": 2
+    },
+    {
+      "latitude": 30.8349866,
+      "longitude": 121.5207917,
+      "timestamp": 1796135872919,
+      "time": "2026-12-01T14:37:52.919Z",
+      "speed": 2.566,
+      "nearCheckpoint": 2
+    },
+    {
+      "latitude": 30.8349937,
+      "longitude": 121.5208118,
+      "timestamp": 1796135873919,
+      "time": "2026-12-01T14:37:53.919Z",
+      "speed": 2.079,
+      "nearCheckpoint": 2
+    },
+    {
+      "latitude": 30.8349993,
+      "longitude": 121.5208276,
+      "timestamp": 1796135874919,
+      "time": "2026-12-01T14:37:54.919Z",
+      "speed": 1.641,
+      "nearCheckpoint": 2
+    },
+    {
+      "latitude": 30.8350042,
+      "longitude": 121.5208415,
+      "timestamp": 1796135875919,
+      "time": "2026-12-01T14:37:55.919Z",
+      "speed": 1.449,
+      "nearCheckpoint": 2
+    },
+    {
+      "latitude": 30.8350148,
+      "longitude": 121.5208357,
+      "timestamp": 1796135876919,
+      "time": "2026-12-01T14:37:56.919Z",
+      "speed": 1.302,
+      "nearCheckpoint": 2
+    },
+    {
+      "latitude": 30.8350258,
+      "longitude": 121.520828,
+      "timestamp": 1796135877919,
+      "time": "2026-12-01T14:37:57.919Z",
+      "speed": 1.429,
+      "nearCheckpoint": 2
+    },
+    {
+      "latitude": 30.8350377,
+      "longitude": 121.5208193,
+      "timestamp": 1796135878919,
+      "time": "2026-12-01T14:37:58.919Z",
+      "speed": 1.558,
+      "nearCheckpoint": 2
+    },
+    {
+      "latitude": 30.8350515,
+      "longitude": 121.520809,
+      "timestamp": 1796135879919,
+      "time": "2026-12-01T14:37:59.919Z",
+      "speed": 1.827,
+      "nearCheckpoint": 2
+    },
+    {
+      "latitude": 30.8350684,
+      "longitude": 121.520796,
+      "timestamp": 1796135880919,
+      "time": "2026-12-01T14:38:00.919Z",
+      "speed": 2.255,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8350901,
+      "longitude": 121.5207793,
+      "timestamp": 1796135881919,
+      "time": "2026-12-01T14:38:01.919Z",
+      "speed": 2.895,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.835119,
+      "longitude": 121.5207615,
+      "timestamp": 1796135882919,
+      "time": "2026-12-01T14:38:02.919Z",
+      "speed": 3.627,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8351507,
+      "longitude": 121.5207412,
+      "timestamp": 1796135883919,
+      "time": "2026-12-01T14:38:03.919Z",
+      "speed": 4.028,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8351824,
+      "longitude": 121.5207204,
+      "timestamp": 1796135884919,
+      "time": "2026-12-01T14:38:04.919Z",
+      "speed": 4.046,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8352142,
+      "longitude": 121.5206992,
+      "timestamp": 1796135885919,
+      "time": "2026-12-01T14:38:05.919Z",
+      "speed": 4.071,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8352457,
+      "longitude": 121.5206778,
+      "timestamp": 1796135886919,
+      "time": "2026-12-01T14:38:06.919Z",
+      "speed": 4.063,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8352757,
+      "longitude": 121.5206574,
+      "timestamp": 1796135887919,
+      "time": "2026-12-01T14:38:07.919Z",
+      "speed": 3.86,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8353102,
+      "longitude": 121.5206422,
+      "timestamp": 1796135888919,
+      "time": "2026-12-01T14:38:08.919Z",
+      "speed": 4.104,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.835345,
+      "longitude": 121.5206275,
+      "timestamp": 1796135889919,
+      "time": "2026-12-01T14:38:09.919Z",
+      "speed": 4.108,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8353799,
+      "longitude": 121.5206131,
+      "timestamp": 1796135890919,
+      "time": "2026-12-01T14:38:10.919Z",
+      "speed": 4.123,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8354153,
+      "longitude": 121.5205989,
+      "timestamp": 1796135891919,
+      "time": "2026-12-01T14:38:11.919Z",
+      "speed": 4.165,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8354511,
+      "longitude": 121.5205848,
+      "timestamp": 1796135892919,
+      "time": "2026-12-01T14:38:12.919Z",
+      "speed": 4.195,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8354869,
+      "longitude": 121.5205709,
+      "timestamp": 1796135893919,
+      "time": "2026-12-01T14:38:13.919Z",
+      "speed": 4.204,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8355239,
+      "longitude": 121.5205599,
+      "timestamp": 1796135894919,
+      "time": "2026-12-01T14:38:14.919Z",
+      "speed": 4.238,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8355591,
+      "longitude": 121.5205491,
+      "timestamp": 1796135895919,
+      "time": "2026-12-01T14:38:15.919Z",
+      "speed": 4.055,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8355907,
+      "longitude": 121.5205392,
+      "timestamp": 1796135896919,
+      "time": "2026-12-01T14:38:16.919Z",
+      "speed": 3.632,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356068,
+      "longitude": 121.5205066,
+      "timestamp": 1796135897919,
+      "time": "2026-12-01T14:38:17.919Z",
+      "speed": 3.601,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356159,
+      "longitude": 121.5204715,
+      "timestamp": 1796135898919,
+      "time": "2026-12-01T14:38:18.919Z",
+      "speed": 3.512,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356256,
+      "longitude": 121.5204326,
+      "timestamp": 1796135899919,
+      "time": "2026-12-01T14:38:19.919Z",
+      "speed": 3.885,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356341,
+      "longitude": 121.520389,
+      "timestamp": 1796135900919,
+      "time": "2026-12-01T14:38:20.919Z",
+      "speed": 4.287,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356431,
+      "longitude": 121.5203448,
+      "timestamp": 1796135901919,
+      "time": "2026-12-01T14:38:21.919Z",
+      "speed": 4.347,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356524,
+      "longitude": 121.5203006,
+      "timestamp": 1796135902919,
+      "time": "2026-12-01T14:38:22.919Z",
+      "speed": 4.361,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356618,
+      "longitude": 121.5202562,
+      "timestamp": 1796135903919,
+      "time": "2026-12-01T14:38:23.919Z",
+      "speed": 4.386,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356715,
+      "longitude": 121.5202117,
+      "timestamp": 1796135904919,
+      "time": "2026-12-01T14:38:24.919Z",
+      "speed": 4.401,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356818,
+      "longitude": 121.5201672,
+      "timestamp": 1796135905919,
+      "time": "2026-12-01T14:38:25.919Z",
+      "speed": 4.411,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.835694,
+      "longitude": 121.5201231,
+      "timestamp": 1796135906919,
+      "time": "2026-12-01T14:38:26.919Z",
+      "speed": 4.439,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8357059,
+      "longitude": 121.5200789,
+      "timestamp": 1796135907919,
+      "time": "2026-12-01T14:38:27.919Z",
+      "speed": 4.434,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8357176,
+      "longitude": 121.520035,
+      "timestamp": 1796135908919,
+      "time": "2026-12-01T14:38:28.919Z",
+      "speed": 4.406,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.835729,
+      "longitude": 121.5199909,
+      "timestamp": 1796135909919,
+      "time": "2026-12-01T14:38:29.919Z",
+      "speed": 4.409,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8357404,
+      "longitude": 121.5199467,
+      "timestamp": 1796135910919,
+      "time": "2026-12-01T14:38:30.919Z",
+      "speed": 4.42,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8357515,
+      "longitude": 121.5199027,
+      "timestamp": 1796135911919,
+      "time": "2026-12-01T14:38:31.919Z",
+      "speed": 4.401,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8357609,
+      "longitude": 121.519858,
+      "timestamp": 1796135912919,
+      "time": "2026-12-01T14:38:32.919Z",
+      "speed": 4.407,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8357718,
+      "longitude": 121.5198147,
+      "timestamp": 1796135913919,
+      "time": "2026-12-01T14:38:33.919Z",
+      "speed": 4.325,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8357863,
+      "longitude": 121.5197722,
+      "timestamp": 1796135914919,
+      "time": "2026-12-01T14:38:34.919Z",
+      "speed": 4.38,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358008,
+      "longitude": 121.5197302,
+      "timestamp": 1796135915919,
+      "time": "2026-12-01T14:38:35.919Z",
+      "speed": 4.329,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358154,
+      "longitude": 121.5196884,
+      "timestamp": 1796135916919,
+      "time": "2026-12-01T14:38:36.919Z",
+      "speed": 4.322,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358299,
+      "longitude": 121.5196471,
+      "timestamp": 1796135917919,
+      "time": "2026-12-01T14:38:37.919Z",
+      "speed": 4.276,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358454,
+      "longitude": 121.5196066,
+      "timestamp": 1796135918919,
+      "time": "2026-12-01T14:38:38.919Z",
+      "speed": 4.242,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358607,
+      "longitude": 121.5195663,
+      "timestamp": 1796135919919,
+      "time": "2026-12-01T14:38:39.919Z",
+      "speed": 4.219,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358759,
+      "longitude": 121.5195259,
+      "timestamp": 1796135920919,
+      "time": "2026-12-01T14:38:40.919Z",
+      "speed": 4.221,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358926,
+      "longitude": 121.519488,
+      "timestamp": 1796135921919,
+      "time": "2026-12-01T14:38:41.919Z",
+      "speed": 4.08,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359149,
+      "longitude": 121.519453,
+      "timestamp": 1796135922919,
+      "time": "2026-12-01T14:38:42.919Z",
+      "speed": 4.166,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359372,
+      "longitude": 121.5194182,
+      "timestamp": 1796135923919,
+      "time": "2026-12-01T14:38:43.919Z",
+      "speed": 4.156,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359584,
+      "longitude": 121.5193827,
+      "timestamp": 1796135924919,
+      "time": "2026-12-01T14:38:44.919Z",
+      "speed": 4.134,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359793,
+      "longitude": 121.5193476,
+      "timestamp": 1796135925919,
+      "time": "2026-12-01T14:38:45.919Z",
+      "speed": 4.079,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.835997,
+      "longitude": 121.5193177,
+      "timestamp": 1796135926919,
+      "time": "2026-12-01T14:38:46.919Z",
+      "speed": 3.476,
+      "nearCheckpoint": 3
+    },
+    {
+      "latitude": 30.8360102,
+      "longitude": 121.5192958,
+      "timestamp": 1796135927919,
+      "time": "2026-12-01T14:38:47.919Z",
+      "speed": 2.563,
+      "nearCheckpoint": 3
+    },
+    {
+      "latitude": 30.8360205,
+      "longitude": 121.519279,
+      "timestamp": 1796135928919,
+      "time": "2026-12-01T14:38:48.919Z",
+      "speed": 1.974,
+      "nearCheckpoint": 3
+    },
+    {
+      "latitude": 30.8360293,
+      "longitude": 121.5192648,
+      "timestamp": 1796135929919,
+      "time": "2026-12-01T14:38:49.919Z",
+      "speed": 1.673,
+      "nearCheckpoint": 3
+    },
+    {
+      "latitude": 30.8360289,
+      "longitude": 121.5192503,
+      "timestamp": 1796135930919,
+      "time": "2026-12-01T14:38:50.919Z",
+      "speed": 1.391,
+      "nearCheckpoint": 3
+    },
+    {
+      "latitude": 30.8360234,
+      "longitude": 121.5192352,
+      "timestamp": 1796135931919,
+      "time": "2026-12-01T14:38:51.919Z",
+      "speed": 1.581,
+      "nearCheckpoint": 3
+    },
+    {
+      "latitude": 30.8360172,
+      "longitude": 121.5192189,
+      "timestamp": 1796135932919,
+      "time": "2026-12-01T14:38:52.919Z",
+      "speed": 1.708,
+      "nearCheckpoint": 3
+    },
+    {
+      "latitude": 30.8360098,
+      "longitude": 121.5192001,
+      "timestamp": 1796135933919,
+      "time": "2026-12-01T14:38:53.919Z",
+      "speed": 1.985,
+      "nearCheckpoint": 3
+    },
+    {
+      "latitude": 30.8360007,
+      "longitude": 121.5191771,
+      "timestamp": 1796135934919,
+      "time": "2026-12-01T14:38:54.919Z",
+      "speed": 2.429,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359891,
+      "longitude": 121.5191481,
+      "timestamp": 1796135935919,
+      "time": "2026-12-01T14:38:55.919Z",
+      "speed": 3.076,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359749,
+      "longitude": 121.5191124,
+      "timestamp": 1796135936919,
+      "time": "2026-12-01T14:38:56.919Z",
+      "speed": 3.77,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.83596,
+      "longitude": 121.5190731,
+      "timestamp": 1796135937919,
+      "time": "2026-12-01T14:38:57.919Z",
+      "speed": 4.132,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359452,
+      "longitude": 121.5190332,
+      "timestamp": 1796135938919,
+      "time": "2026-12-01T14:38:58.919Z",
+      "speed": 4.164,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359307,
+      "longitude": 121.5189932,
+      "timestamp": 1796135939919,
+      "time": "2026-12-01T14:38:59.919Z",
+      "speed": 4.17,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359164,
+      "longitude": 121.5189527,
+      "timestamp": 1796135940919,
+      "time": "2026-12-01T14:39:00.919Z",
+      "speed": 4.2,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.835902,
+      "longitude": 121.518912,
+      "timestamp": 1796135941919,
+      "time": "2026-12-01T14:39:01.919Z",
+      "speed": 4.227,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358906,
+      "longitude": 121.5188696,
+      "timestamp": 1796135942919,
+      "time": "2026-12-01T14:39:02.919Z",
+      "speed": 4.258,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358787,
+      "longitude": 121.5188274,
+      "timestamp": 1796135943919,
+      "time": "2026-12-01T14:39:03.919Z",
+      "speed": 4.264,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358667,
+      "longitude": 121.5187852,
+      "timestamp": 1796135944919,
+      "time": "2026-12-01T14:39:04.919Z",
+      "speed": 4.274,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358543,
+      "longitude": 121.5187429,
+      "timestamp": 1796135945919,
+      "time": "2026-12-01T14:39:05.919Z",
+      "speed": 4.282,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358417,
+      "longitude": 121.5187007,
+      "timestamp": 1796135946919,
+      "time": "2026-12-01T14:39:06.919Z",
+      "speed": 4.29,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358288,
+      "longitude": 121.5186585,
+      "timestamp": 1796135947919,
+      "time": "2026-12-01T14:39:07.919Z",
+      "speed": 4.299,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358131,
+      "longitude": 121.5186175,
+      "timestamp": 1796135948919,
+      "time": "2026-12-01T14:39:08.919Z",
+      "speed": 4.307,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8357979,
+      "longitude": 121.5185764,
+      "timestamp": 1796135949919,
+      "time": "2026-12-01T14:39:09.919Z",
+      "speed": 4.295,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8357829,
+      "longitude": 121.5185353,
+      "timestamp": 1796135950919,
+      "time": "2026-12-01T14:39:10.919Z",
+      "speed": 4.289,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8357683,
+      "longitude": 121.518494,
+      "timestamp": 1796135951919,
+      "time": "2026-12-01T14:39:11.919Z",
+      "speed": 4.289,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8357538,
+      "longitude": 121.5184525,
+      "timestamp": 1796135952919,
+      "time": "2026-12-01T14:39:12.919Z",
+      "speed": 4.295,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8357396,
+      "longitude": 121.5184112,
+      "timestamp": 1796135953919,
+      "time": "2026-12-01T14:39:13.919Z",
+      "speed": 4.268,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.835726,
+      "longitude": 121.5183696,
+      "timestamp": 1796135954919,
+      "time": "2026-12-01T14:39:14.919Z",
+      "speed": 4.273,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8357124,
+      "longitude": 121.5183282,
+      "timestamp": 1796135955919,
+      "time": "2026-12-01T14:39:15.919Z",
+      "speed": 4.254,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356989,
+      "longitude": 121.5182869,
+      "timestamp": 1796135956919,
+      "time": "2026-12-01T14:39:16.919Z",
+      "speed": 4.24,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356855,
+      "longitude": 121.5182456,
+      "timestamp": 1796135957919,
+      "time": "2026-12-01T14:39:17.919Z",
+      "speed": 4.24,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356721,
+      "longitude": 121.5182046,
+      "timestamp": 1796135958919,
+      "time": "2026-12-01T14:39:18.919Z",
+      "speed": 4.213,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356588,
+      "longitude": 121.5181639,
+      "timestamp": 1796135959919,
+      "time": "2026-12-01T14:39:19.919Z",
+      "speed": 4.177,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356458,
+      "longitude": 121.5181232,
+      "timestamp": 1796135960919,
+      "time": "2026-12-01T14:39:20.919Z",
+      "speed": 4.168,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356328,
+      "longitude": 121.5180827,
+      "timestamp": 1796135961919,
+      "time": "2026-12-01T14:39:21.919Z",
+      "speed": 4.148,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356198,
+      "longitude": 121.5180425,
+      "timestamp": 1796135962919,
+      "time": "2026-12-01T14:39:22.919Z",
+      "speed": 4.128,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.835607,
+      "longitude": 121.5180025,
+      "timestamp": 1796135963919,
+      "time": "2026-12-01T14:39:23.919Z",
+      "speed": 4.096,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8355942,
+      "longitude": 121.517963,
+      "timestamp": 1796135964919,
+      "time": "2026-12-01T14:39:24.919Z",
+      "speed": 4.052,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8355814,
+      "longitude": 121.5179232,
+      "timestamp": 1796135965919,
+      "time": "2026-12-01T14:39:25.919Z",
+      "speed": 4.081,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8355708,
+      "longitude": 121.5178831,
+      "timestamp": 1796135966919,
+      "time": "2026-12-01T14:39:26.919Z",
+      "speed": 4.024,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.83556,
+      "longitude": 121.5178435,
+      "timestamp": 1796135967919,
+      "time": "2026-12-01T14:39:27.919Z",
+      "speed": 3.985,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8355491,
+      "longitude": 121.517804,
+      "timestamp": 1796135968919,
+      "time": "2026-12-01T14:39:28.919Z",
+      "speed": 3.985,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.835538,
+      "longitude": 121.5177647,
+      "timestamp": 1796135969919,
+      "time": "2026-12-01T14:39:29.919Z",
+      "speed": 3.976,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8355268,
+      "longitude": 121.5177256,
+      "timestamp": 1796135970919,
+      "time": "2026-12-01T14:39:30.919Z",
+      "speed": 3.948,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8355157,
+      "longitude": 121.5176869,
+      "timestamp": 1796135971919,
+      "time": "2026-12-01T14:39:31.919Z",
+      "speed": 3.921,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.835504,
+      "longitude": 121.5176484,
+      "timestamp": 1796135972919,
+      "time": "2026-12-01T14:39:32.919Z",
+      "speed": 3.915,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8354928,
+      "longitude": 121.5176098,
+      "timestamp": 1796135973919,
+      "time": "2026-12-01T14:39:33.919Z",
+      "speed": 3.913,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8354844,
+      "longitude": 121.5175746,
+      "timestamp": 1796135974919,
+      "time": "2026-12-01T14:39:34.919Z",
+      "speed": 3.508,
+      "nearCheckpoint": 4
+    },
+    {
+      "latitude": 30.8354781,
+      "longitude": 121.517548,
+      "timestamp": 1796135975919,
+      "time": "2026-12-01T14:39:35.919Z",
+      "speed": 2.645,
+      "nearCheckpoint": 4
+    },
+    {
+      "latitude": 30.8354734,
+      "longitude": 121.5175282,
+      "timestamp": 1796135976919,
+      "time": "2026-12-01T14:39:36.919Z",
+      "speed": 1.972,
+      "nearCheckpoint": 4
+    },
+    {
+      "latitude": 30.8354697,
+      "longitude": 121.517512,
+      "timestamp": 1796135977919,
+      "time": "2026-12-01T14:39:37.919Z",
+      "speed": 1.612,
+      "nearCheckpoint": 4
+    },
+    {
+      "latitude": 30.8354663,
+      "longitude": 121.5174975,
+      "timestamp": 1796135978919,
+      "time": "2026-12-01T14:39:38.919Z",
+      "speed": 1.443,
+      "nearCheckpoint": 4
+    },
+    {
+      "latitude": 30.8354554,
+      "longitude": 121.5175005,
+      "timestamp": 1796135979919,
+      "time": "2026-12-01T14:39:39.919Z",
+      "speed": 1.244,
+      "nearCheckpoint": 4
+    },
+    {
+      "latitude": 30.8354432,
+      "longitude": 121.5175057,
+      "timestamp": 1796135980919,
+      "time": "2026-12-01T14:39:40.919Z",
+      "speed": 1.441,
+      "nearCheckpoint": 4
+    },
+    {
+      "latitude": 30.83543,
+      "longitude": 121.5175115,
+      "timestamp": 1796135981919,
+      "time": "2026-12-01T14:39:41.919Z",
+      "speed": 1.574,
+      "nearCheckpoint": 4
+    },
+    {
+      "latitude": 30.8354145,
+      "longitude": 121.5175184,
+      "timestamp": 1796135982919,
+      "time": "2026-12-01T14:39:42.919Z",
+      "speed": 1.843,
+      "nearCheckpoint": 4
+    },
+    {
+      "latitude": 30.8353953,
+      "longitude": 121.5175269,
+      "timestamp": 1796135983919,
+      "time": "2026-12-01T14:39:43.919Z",
+      "speed": 2.284,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8353706,
+      "longitude": 121.5175368,
+      "timestamp": 1796135984919,
+      "time": "2026-12-01T14:39:44.919Z",
+      "speed": 2.905,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8353391,
+      "longitude": 121.5175467,
+      "timestamp": 1796135985919,
+      "time": "2026-12-01T14:39:45.919Z",
+      "speed": 3.63,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8353056,
+      "longitude": 121.5175567,
+      "timestamp": 1796135986919,
+      "time": "2026-12-01T14:39:46.919Z",
+      "speed": 3.841,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8352762,
+      "longitude": 121.5175656,
+      "timestamp": 1796135987919,
+      "time": "2026-12-01T14:39:47.919Z",
+      "speed": 3.371,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8352505,
+      "longitude": 121.5175453,
+      "timestamp": 1796135988919,
+      "time": "2026-12-01T14:39:48.919Z",
+      "speed": 3.461,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8352417,
+      "longitude": 121.5175144,
+      "timestamp": 1796135989919,
+      "time": "2026-12-01T14:39:49.919Z",
+      "speed": 3.135,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8352316,
+      "longitude": 121.51748,
+      "timestamp": 1796135990919,
+      "time": "2026-12-01T14:39:50.919Z",
+      "speed": 3.482,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8352202,
+      "longitude": 121.5174409,
+      "timestamp": 1796135991919,
+      "time": "2026-12-01T14:39:51.919Z",
+      "speed": 3.963,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.835208,
+      "longitude": 121.5173995,
+      "timestamp": 1796135992919,
+      "time": "2026-12-01T14:39:52.919Z",
+      "speed": 4.202,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8351958,
+      "longitude": 121.5173581,
+      "timestamp": 1796135993919,
+      "time": "2026-12-01T14:39:53.919Z",
+      "speed": 4.205,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8351835,
+      "longitude": 121.5173163,
+      "timestamp": 1796135994919,
+      "time": "2026-12-01T14:39:54.919Z",
+      "speed": 4.235,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8351713,
+      "longitude": 121.5172746,
+      "timestamp": 1796135995919,
+      "time": "2026-12-01T14:39:55.919Z",
+      "speed": 4.234,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8351598,
+      "longitude": 121.5172316,
+      "timestamp": 1796135996919,
+      "time": "2026-12-01T14:39:56.919Z",
+      "speed": 4.321,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8351505,
+      "longitude": 121.5171887,
+      "timestamp": 1796135997919,
+      "time": "2026-12-01T14:39:57.919Z",
+      "speed": 4.24,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8351413,
+      "longitude": 121.5171457,
+      "timestamp": 1796135998919,
+      "time": "2026-12-01T14:39:58.919Z",
+      "speed": 4.261,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8351321,
+      "longitude": 121.5171025,
+      "timestamp": 1796135999919,
+      "time": "2026-12-01T14:39:59.919Z",
+      "speed": 4.265,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.835123,
+      "longitude": 121.5170593,
+      "timestamp": 1796136000919,
+      "time": "2026-12-01T14:40:00.919Z",
+      "speed": 4.274,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8351139,
+      "longitude": 121.5170163,
+      "timestamp": 1796136001919,
+      "time": "2026-12-01T14:40:01.919Z",
+      "speed": 4.248,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8351051,
+      "longitude": 121.5169732,
+      "timestamp": 1796136002919,
+      "time": "2026-12-01T14:40:02.919Z",
+      "speed": 4.254,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8350963,
+      "longitude": 121.5169303,
+      "timestamp": 1796136003919,
+      "time": "2026-12-01T14:40:03.919Z",
+      "speed": 4.23,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.835089,
+      "longitude": 121.5168856,
+      "timestamp": 1796136004919,
+      "time": "2026-12-01T14:40:04.919Z",
+      "speed": 4.367,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8350863,
+      "longitude": 121.5168418,
+      "timestamp": 1796136005919,
+      "time": "2026-12-01T14:40:05.919Z",
+      "speed": 4.21,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8350835,
+      "longitude": 121.5167981,
+      "timestamp": 1796136006919,
+      "time": "2026-12-01T14:40:06.919Z",
+      "speed": 4.213,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8350807,
+      "longitude": 121.5167545,
+      "timestamp": 1796136007919,
+      "time": "2026-12-01T14:40:07.919Z",
+      "speed": 4.191,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8350775,
+      "longitude": 121.5167114,
+      "timestamp": 1796136008919,
+      "time": "2026-12-01T14:40:08.919Z",
+      "speed": 4.15,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8350744,
+      "longitude": 121.5166702,
+      "timestamp": 1796136009919,
+      "time": "2026-12-01T14:40:09.919Z",
+      "speed": 3.972,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8350718,
+      "longitude": 121.5166343,
+      "timestamp": 1796136010919,
+      "time": "2026-12-01T14:40:10.919Z",
+      "speed": 3.457,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.835093,
+      "longitude": 121.5166015,
+      "timestamp": 1796136011919,
+      "time": "2026-12-01T14:40:11.919Z",
+      "speed": 3.922,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8351196,
+      "longitude": 121.5165905,
+      "timestamp": 1796136012919,
+      "time": "2026-12-01T14:40:12.919Z",
+      "speed": 3.137,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8351489,
+      "longitude": 121.5165784,
+      "timestamp": 1796136013919,
+      "time": "2026-12-01T14:40:13.919Z",
+      "speed": 3.454,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8351819,
+      "longitude": 121.5165661,
+      "timestamp": 1796136014919,
+      "time": "2026-12-01T14:40:14.919Z",
+      "speed": 3.859,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8352167,
+      "longitude": 121.5165529,
+      "timestamp": 1796136015919,
+      "time": "2026-12-01T14:40:15.919Z",
+      "speed": 4.07,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8352516,
+      "longitude": 121.5165395,
+      "timestamp": 1796136016919,
+      "time": "2026-12-01T14:40:16.919Z",
+      "speed": 4.084,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8352863,
+      "longitude": 121.516526,
+      "timestamp": 1796136017919,
+      "time": "2026-12-01T14:40:17.919Z",
+      "speed": 4.069,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8353208,
+      "longitude": 121.5165125,
+      "timestamp": 1796136018919,
+      "time": "2026-12-01T14:40:18.919Z",
+      "speed": 4.046,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8353553,
+      "longitude": 121.5164989,
+      "timestamp": 1796136019919,
+      "time": "2026-12-01T14:40:19.919Z",
+      "speed": 4.05,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.83539,
+      "longitude": 121.5164862,
+      "timestamp": 1796136020919,
+      "time": "2026-12-01T14:40:20.919Z",
+      "speed": 4.048,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8354249,
+      "longitude": 121.5164733,
+      "timestamp": 1796136021919,
+      "time": "2026-12-01T14:40:21.919Z",
+      "speed": 4.07,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8354601,
+      "longitude": 121.5164613,
+      "timestamp": 1796136022919,
+      "time": "2026-12-01T14:40:22.919Z",
+      "speed": 4.072,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8354953,
+      "longitude": 121.5164491,
+      "timestamp": 1796136023919,
+      "time": "2026-12-01T14:40:23.919Z",
+      "speed": 4.09,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8355305,
+      "longitude": 121.5164367,
+      "timestamp": 1796136024919,
+      "time": "2026-12-01T14:40:24.919Z",
+      "speed": 4.088,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8355659,
+      "longitude": 121.5164242,
+      "timestamp": 1796136025919,
+      "time": "2026-12-01T14:40:25.919Z",
+      "speed": 4.115,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356012,
+      "longitude": 121.5164106,
+      "timestamp": 1796136026919,
+      "time": "2026-12-01T14:40:26.919Z",
+      "speed": 4.132,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356366,
+      "longitude": 121.5163971,
+      "timestamp": 1796136027919,
+      "time": "2026-12-01T14:40:27.919Z",
+      "speed": 4.144,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356722,
+      "longitude": 121.5163836,
+      "timestamp": 1796136028919,
+      "time": "2026-12-01T14:40:28.919Z",
+      "speed": 4.162,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.835708,
+      "longitude": 121.5163701,
+      "timestamp": 1796136029919,
+      "time": "2026-12-01T14:40:29.919Z",
+      "speed": 4.183,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8357441,
+      "longitude": 121.5163566,
+      "timestamp": 1796136030919,
+      "time": "2026-12-01T14:40:30.919Z",
+      "speed": 4.214,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8357805,
+      "longitude": 121.516343,
+      "timestamp": 1796136031919,
+      "time": "2026-12-01T14:40:31.919Z",
+      "speed": 4.253,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358152,
+      "longitude": 121.5163263,
+      "timestamp": 1796136032919,
+      "time": "2026-12-01T14:40:32.919Z",
+      "speed": 4.174,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358502,
+      "longitude": 121.5163068,
+      "timestamp": 1796136033919,
+      "time": "2026-12-01T14:40:33.919Z",
+      "speed": 4.307,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358839,
+      "longitude": 121.5162877,
+      "timestamp": 1796136034919,
+      "time": "2026-12-01T14:40:34.919Z",
+      "speed": 4.174,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.835912,
+      "longitude": 121.5162563,
+      "timestamp": 1796136035919,
+      "time": "2026-12-01T14:40:35.919Z",
+      "speed": 4.334,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359401,
+      "longitude": 121.5162248,
+      "timestamp": 1796136036919,
+      "time": "2026-12-01T14:40:36.919Z",
+      "speed": 4.343,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359636,
+      "longitude": 121.5161907,
+      "timestamp": 1796136037919,
+      "time": "2026-12-01T14:40:37.919Z",
+      "speed": 4.174,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359812,
+      "longitude": 121.5161503,
+      "timestamp": 1796136038919,
+      "time": "2026-12-01T14:40:38.919Z",
+      "speed": 4.339,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.835999,
+      "longitude": 121.5161097,
+      "timestamp": 1796136039919,
+      "time": "2026-12-01T14:40:39.919Z",
+      "speed": 4.364,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8360072,
+      "longitude": 121.5160669,
+      "timestamp": 1796136040919,
+      "time": "2026-12-01T14:40:40.919Z",
+      "speed": 4.203,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8360135,
+      "longitude": 121.5160219,
+      "timestamp": 1796136041919,
+      "time": "2026-12-01T14:40:41.919Z",
+      "speed": 4.369,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8360175,
+      "longitude": 121.5159787,
+      "timestamp": 1796136042919,
+      "time": "2026-12-01T14:40:42.919Z",
+      "speed": 4.168,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8360117,
+      "longitude": 121.5159339,
+      "timestamp": 1796136043919,
+      "time": "2026-12-01T14:40:43.919Z",
+      "speed": 4.35,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8360053,
+      "longitude": 121.5158889,
+      "timestamp": 1796136044919,
+      "time": "2026-12-01T14:40:44.919Z",
+      "speed": 4.368,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359931,
+      "longitude": 121.5158489,
+      "timestamp": 1796136045919,
+      "time": "2026-12-01T14:40:45.919Z",
+      "speed": 4.078,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359755,
+      "longitude": 121.5158089,
+      "timestamp": 1796136046919,
+      "time": "2026-12-01T14:40:46.919Z",
+      "speed": 4.312,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.835958,
+      "longitude": 121.515769,
+      "timestamp": 1796136047919,
+      "time": "2026-12-01T14:40:47.919Z",
+      "speed": 4.309,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359326,
+      "longitude": 121.5157387,
+      "timestamp": 1796136048919,
+      "time": "2026-12-01T14:40:48.919Z",
+      "speed": 4.051,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359055,
+      "longitude": 121.515707,
+      "timestamp": 1796136049919,
+      "time": "2026-12-01T14:40:49.919Z",
+      "speed": 4.293,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358784,
+      "longitude": 121.5156803,
+      "timestamp": 1796136050919,
+      "time": "2026-12-01T14:40:50.919Z",
+      "speed": 3.963,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358442,
+      "longitude": 121.5156601,
+      "timestamp": 1796136051919,
+      "time": "2026-12-01T14:40:51.919Z",
+      "speed": 4.27,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358104,
+      "longitude": 121.51564,
+      "timestamp": 1796136052919,
+      "time": "2026-12-01T14:40:52.919Z",
+      "speed": 4.236,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8357771,
+      "longitude": 121.5156287,
+      "timestamp": 1796136053919,
+      "time": "2026-12-01T14:40:53.919Z",
+      "speed": 3.866,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8357398,
+      "longitude": 121.5156217,
+      "timestamp": 1796136054919,
+      "time": "2026-12-01T14:40:54.919Z",
+      "speed": 4.2,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8357028,
+      "longitude": 121.5156147,
+      "timestamp": 1796136055919,
+      "time": "2026-12-01T14:40:55.919Z",
+      "speed": 4.178,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356688,
+      "longitude": 121.5156201,
+      "timestamp": 1796136056919,
+      "time": "2026-12-01T14:40:56.919Z",
+      "speed": 3.814,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356323,
+      "longitude": 121.515627,
+      "timestamp": 1796136057919,
+      "time": "2026-12-01T14:40:57.919Z",
+      "speed": 4.111,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8355976,
+      "longitude": 121.515634,
+      "timestamp": 1796136058919,
+      "time": "2026-12-01T14:40:58.919Z",
+      "speed": 3.914,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8355629,
+      "longitude": 121.5156471,
+      "timestamp": 1796136059919,
+      "time": "2026-12-01T14:40:59.919Z",
+      "speed": 4.06,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8355283,
+      "longitude": 121.51566,
+      "timestamp": 1796136060919,
+      "time": "2026-12-01T14:41:00.919Z",
+      "speed": 4.042,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8354938,
+      "longitude": 121.5156729,
+      "timestamp": 1796136061919,
+      "time": "2026-12-01T14:41:01.919Z",
+      "speed": 4.027,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8354592,
+      "longitude": 121.515685,
+      "timestamp": 1796136062919,
+      "time": "2026-12-01T14:41:02.919Z",
+      "speed": 4.019,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8354247,
+      "longitude": 121.5156971,
+      "timestamp": 1796136063919,
+      "time": "2026-12-01T14:41:03.919Z",
+      "speed": 4.003,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8353902,
+      "longitude": 121.5157094,
+      "timestamp": 1796136064919,
+      "time": "2026-12-01T14:41:04.919Z",
+      "speed": 4.019,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8353556,
+      "longitude": 121.5157218,
+      "timestamp": 1796136065919,
+      "time": "2026-12-01T14:41:05.919Z",
+      "speed": 4.022,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8353212,
+      "longitude": 121.5157342,
+      "timestamp": 1796136066919,
+      "time": "2026-12-01T14:41:06.919Z",
+      "speed": 4.002,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8352867,
+      "longitude": 121.5157466,
+      "timestamp": 1796136067919,
+      "time": "2026-12-01T14:41:07.919Z",
+      "speed": 4.016,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8352524,
+      "longitude": 121.51576,
+      "timestamp": 1796136068919,
+      "time": "2026-12-01T14:41:08.919Z",
+      "speed": 4.022,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.835218,
+      "longitude": 121.5157732,
+      "timestamp": 1796136069919,
+      "time": "2026-12-01T14:41:09.919Z",
+      "speed": 4.027,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8351835,
+      "longitude": 121.5157864,
+      "timestamp": 1796136070919,
+      "time": "2026-12-01T14:41:10.919Z",
+      "speed": 4.038,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8351487,
+      "longitude": 121.5157995,
+      "timestamp": 1796136071919,
+      "time": "2026-12-01T14:41:11.919Z",
+      "speed": 4.066,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8351139,
+      "longitude": 121.5158126,
+      "timestamp": 1796136072919,
+      "time": "2026-12-01T14:41:12.919Z",
+      "speed": 4.071,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8350788,
+      "longitude": 121.5158257,
+      "timestamp": 1796136073919,
+      "time": "2026-12-01T14:41:13.919Z",
+      "speed": 4.089,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8350435,
+      "longitude": 121.5158377,
+      "timestamp": 1796136074919,
+      "time": "2026-12-01T14:41:14.919Z",
+      "speed": 4.091,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8350081,
+      "longitude": 121.5158498,
+      "timestamp": 1796136075919,
+      "time": "2026-12-01T14:41:15.919Z",
+      "speed": 4.101,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8349726,
+      "longitude": 121.5158622,
+      "timestamp": 1796136076919,
+      "time": "2026-12-01T14:41:16.919Z",
+      "speed": 4.122,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.834937,
+      "longitude": 121.5158747,
+      "timestamp": 1796136077919,
+      "time": "2026-12-01T14:41:17.919Z",
+      "speed": 4.131,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8349014,
+      "longitude": 121.5158873,
+      "timestamp": 1796136078919,
+      "time": "2026-12-01T14:41:18.919Z",
+      "speed": 4.144,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8348657,
+      "longitude": 121.5159001,
+      "timestamp": 1796136079919,
+      "time": "2026-12-01T14:41:19.919Z",
+      "speed": 4.152,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8348332,
+      "longitude": 121.5159184,
+      "timestamp": 1796136080919,
+      "time": "2026-12-01T14:41:20.919Z",
+      "speed": 4.013,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8347998,
+      "longitude": 121.5159386,
+      "timestamp": 1796136081919,
+      "time": "2026-12-01T14:41:21.919Z",
+      "speed": 4.188,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8347693,
+      "longitude": 121.5159573,
+      "timestamp": 1796136082919,
+      "time": "2026-12-01T14:41:22.919Z",
+      "speed": 3.834,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8347425,
+      "longitude": 121.5159884,
+      "timestamp": 1796136083919,
+      "time": "2026-12-01T14:41:23.919Z",
+      "speed": 4.207,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8347157,
+      "longitude": 121.5160195,
+      "timestamp": 1796136084919,
+      "time": "2026-12-01T14:41:24.919Z",
+      "speed": 4.209,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8346943,
+      "longitude": 121.5160502,
+      "timestamp": 1796136085919,
+      "time": "2026-12-01T14:41:25.919Z",
+      "speed": 3.781,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8346756,
+      "longitude": 121.5160885,
+      "timestamp": 1796136086919,
+      "time": "2026-12-01T14:41:26.919Z",
+      "speed": 4.221,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.834657,
+      "longitude": 121.5161271,
+      "timestamp": 1796136087919,
+      "time": "2026-12-01T14:41:27.919Z",
+      "speed": 4.227,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8346468,
+      "longitude": 121.516166,
+      "timestamp": 1796136088919,
+      "time": "2026-12-01T14:41:28.919Z",
+      "speed": 3.897,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8346398,
+      "longitude": 121.5162093,
+      "timestamp": 1796136089919,
+      "time": "2026-12-01T14:41:29.919Z",
+      "speed": 4.23,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8346329,
+      "longitude": 121.5162526,
+      "timestamp": 1796136090919,
+      "time": "2026-12-01T14:41:30.919Z",
+      "speed": 4.216,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8346375,
+      "longitude": 121.5162936,
+      "timestamp": 1796136091919,
+      "time": "2026-12-01T14:41:31.919Z",
+      "speed": 3.972,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8346439,
+      "longitude": 121.5163366,
+      "timestamp": 1796136092919,
+      "time": "2026-12-01T14:41:32.919Z",
+      "speed": 4.187,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.834652,
+      "longitude": 121.5163757,
+      "timestamp": 1796136093919,
+      "time": "2026-12-01T14:41:33.919Z",
+      "speed": 3.863,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.834669,
+      "longitude": 121.5164139,
+      "timestamp": 1796136094919,
+      "time": "2026-12-01T14:41:34.919Z",
+      "speed": 4.124,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8346858,
+      "longitude": 121.5164519,
+      "timestamp": 1796136095919,
+      "time": "2026-12-01T14:41:35.919Z",
+      "speed": 4.102,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8347052,
+      "longitude": 121.5164836,
+      "timestamp": 1796136096919,
+      "time": "2026-12-01T14:41:36.919Z",
+      "speed": 3.736,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.834731,
+      "longitude": 121.5165135,
+      "timestamp": 1796136097919,
+      "time": "2026-12-01T14:41:37.919Z",
+      "speed": 4.062,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.834757,
+      "longitude": 121.5165427,
+      "timestamp": 1796136098919,
+      "time": "2026-12-01T14:41:38.919Z",
+      "speed": 4.032,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8347843,
+      "longitude": 121.5165625,
+      "timestamp": 1796136099919,
+      "time": "2026-12-01T14:41:39.919Z",
+      "speed": 3.588,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8348163,
+      "longitude": 121.516581,
+      "timestamp": 1796136100919,
+      "time": "2026-12-01T14:41:40.919Z",
+      "speed": 3.981,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8348481,
+      "longitude": 121.5165995,
+      "timestamp": 1796136101919,
+      "time": "2026-12-01T14:41:41.919Z",
+      "speed": 3.964,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8348788,
+      "longitude": 121.516607,
+      "timestamp": 1796136102919,
+      "time": "2026-12-01T14:41:42.919Z",
+      "speed": 3.493,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8349137,
+      "longitude": 121.5166133,
+      "timestamp": 1796136103919,
+      "time": "2026-12-01T14:41:43.919Z",
+      "speed": 3.941,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8349484,
+      "longitude": 121.5166207,
+      "timestamp": 1796136104919,
+      "time": "2026-12-01T14:41:44.919Z",
+      "speed": 3.92,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8349793,
+      "longitude": 121.5166165,
+      "timestamp": 1796136105919,
+      "time": "2026-12-01T14:41:45.919Z",
+      "speed": 3.466,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.835014,
+      "longitude": 121.5166109,
+      "timestamp": 1796136106919,
+      "time": "2026-12-01T14:41:46.919Z",
+      "speed": 3.889,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8350486,
+      "longitude": 121.5166052,
+      "timestamp": 1796136107919,
+      "time": "2026-12-01T14:41:47.919Z",
+      "speed": 3.895,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8350803,
+      "longitude": 121.5165938,
+      "timestamp": 1796136108919,
+      "time": "2026-12-01T14:41:48.919Z",
+      "speed": 3.687,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8351139,
+      "longitude": 121.5165818,
+      "timestamp": 1796136109919,
+      "time": "2026-12-01T14:41:49.919Z",
+      "speed": 3.9,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8351475,
+      "longitude": 121.5165699,
+      "timestamp": 1796136110919,
+      "time": "2026-12-01T14:41:50.919Z",
+      "speed": 3.905,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.835181,
+      "longitude": 121.5165579,
+      "timestamp": 1796136111919,
+      "time": "2026-12-01T14:41:51.919Z",
+      "speed": 3.895,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8352144,
+      "longitude": 121.5165459,
+      "timestamp": 1796136112919,
+      "time": "2026-12-01T14:41:52.919Z",
+      "speed": 3.895,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8352482,
+      "longitude": 121.5165337,
+      "timestamp": 1796136113919,
+      "time": "2026-12-01T14:41:53.919Z",
+      "speed": 3.929,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.835282,
+      "longitude": 121.5165215,
+      "timestamp": 1796136114919,
+      "time": "2026-12-01T14:41:54.919Z",
+      "speed": 3.942,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.835316,
+      "longitude": 121.5165092,
+      "timestamp": 1796136115919,
+      "time": "2026-12-01T14:41:55.919Z",
+      "speed": 3.955,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8353506,
+      "longitude": 121.516499,
+      "timestamp": 1796136116919,
+      "time": "2026-12-01T14:41:56.919Z",
+      "speed": 3.972,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8353852,
+      "longitude": 121.5164883,
+      "timestamp": 1796136117919,
+      "time": "2026-12-01T14:41:57.919Z",
+      "speed": 3.978,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.83542,
+      "longitude": 121.5164771,
+      "timestamp": 1796136118919,
+      "time": "2026-12-01T14:41:58.919Z",
+      "speed": 4.013,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8354548,
+      "longitude": 121.5164656,
+      "timestamp": 1796136119919,
+      "time": "2026-12-01T14:41:59.919Z",
+      "speed": 4.025,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8354899,
+      "longitude": 121.5164537,
+      "timestamp": 1796136120919,
+      "time": "2026-12-01T14:42:00.919Z",
+      "speed": 4.059,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8355253,
+      "longitude": 121.5164416,
+      "timestamp": 1796136121919,
+      "time": "2026-12-01T14:42:01.919Z",
+      "speed": 4.1,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.83556,
+      "longitude": 121.5164265,
+      "timestamp": 1796136122919,
+      "time": "2026-12-01T14:42:02.919Z",
+      "speed": 4.127,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.835595,
+      "longitude": 121.5164118,
+      "timestamp": 1796136123919,
+      "time": "2026-12-01T14:42:03.919Z",
+      "speed": 4.136,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356302,
+      "longitude": 121.5163974,
+      "timestamp": 1796136124919,
+      "time": "2026-12-01T14:42:04.919Z",
+      "speed": 4.149,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356658,
+      "longitude": 121.5163831,
+      "timestamp": 1796136125919,
+      "time": "2026-12-01T14:42:05.919Z",
+      "speed": 4.183,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8357017,
+      "longitude": 121.516369,
+      "timestamp": 1796136126919,
+      "time": "2026-12-01T14:42:06.919Z",
+      "speed": 4.212,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8357378,
+      "longitude": 121.516355,
+      "timestamp": 1796136127919,
+      "time": "2026-12-01T14:42:07.919Z",
+      "speed": 4.236,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8357746,
+      "longitude": 121.5163432,
+      "timestamp": 1796136128919,
+      "time": "2026-12-01T14:42:08.919Z",
+      "speed": 4.242,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358094,
+      "longitude": 121.516328,
+      "timestamp": 1796136129919,
+      "time": "2026-12-01T14:42:09.919Z",
+      "speed": 4.126,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358441,
+      "longitude": 121.516309,
+      "timestamp": 1796136130919,
+      "time": "2026-12-01T14:42:10.919Z",
+      "speed": 4.269,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358789,
+      "longitude": 121.5162898,
+      "timestamp": 1796136131919,
+      "time": "2026-12-01T14:42:11.919Z",
+      "speed": 4.283,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359064,
+      "longitude": 121.5162616,
+      "timestamp": 1796136132919,
+      "time": "2026-12-01T14:42:12.919Z",
+      "speed": 4.074,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359341,
+      "longitude": 121.5162308,
+      "timestamp": 1796136133919,
+      "time": "2026-12-01T14:42:13.919Z",
+      "speed": 4.264,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359596,
+      "longitude": 121.5161997,
+      "timestamp": 1796136134919,
+      "time": "2026-12-01T14:42:14.919Z",
+      "speed": 4.109,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359779,
+      "longitude": 121.5161607,
+      "timestamp": 1796136135919,
+      "time": "2026-12-01T14:42:15.919Z",
+      "speed": 4.253,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359961,
+      "longitude": 121.5161216,
+      "timestamp": 1796136136919,
+      "time": "2026-12-01T14:42:16.919Z",
+      "speed": 4.26,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8360082,
+      "longitude": 121.5160809,
+      "timestamp": 1796136137919,
+      "time": "2026-12-01T14:42:17.919Z",
+      "speed": 4.119,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8360148,
+      "longitude": 121.5160378,
+      "timestamp": 1796136138919,
+      "time": "2026-12-01T14:42:18.919Z",
+      "speed": 4.204,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8360214,
+      "longitude": 121.5159946,
+      "timestamp": 1796136139919,
+      "time": "2026-12-01T14:42:19.919Z",
+      "speed": 4.204,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8360169,
+      "longitude": 121.515952,
+      "timestamp": 1796136140919,
+      "time": "2026-12-01T14:42:20.919Z",
+      "speed": 4.117,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8360104,
+      "longitude": 121.5159091,
+      "timestamp": 1796136141919,
+      "time": "2026-12-01T14:42:21.919Z",
+      "speed": 4.18,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8360036,
+      "longitude": 121.5158679,
+      "timestamp": 1796136142919,
+      "time": "2026-12-01T14:42:22.919Z",
+      "speed": 4.028,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359865,
+      "longitude": 121.5158296,
+      "timestamp": 1796136143919,
+      "time": "2026-12-01T14:42:23.919Z",
+      "speed": 4.141,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359695,
+      "longitude": 121.5157916,
+      "timestamp": 1796136144919,
+      "time": "2026-12-01T14:42:24.919Z",
+      "speed": 4.115,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359509,
+      "longitude": 121.5157577,
+      "timestamp": 1796136145919,
+      "time": "2026-12-01T14:42:25.919Z",
+      "speed": 3.858,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359254,
+      "longitude": 121.515727,
+      "timestamp": 1796136146919,
+      "time": "2026-12-01T14:42:26.919Z",
+      "speed": 4.089,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359001,
+      "longitude": 121.5156966,
+      "timestamp": 1796136147919,
+      "time": "2026-12-01T14:42:27.919Z",
+      "speed": 4.065,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358724,
+      "longitude": 121.5156727,
+      "timestamp": 1796136148919,
+      "time": "2026-12-01T14:42:28.919Z",
+      "speed": 3.848,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358402,
+      "longitude": 121.515653,
+      "timestamp": 1796136149919,
+      "time": "2026-12-01T14:42:29.919Z",
+      "speed": 4.06,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358081,
+      "longitude": 121.5156334,
+      "timestamp": 1796136150919,
+      "time": "2026-12-01T14:42:30.919Z",
+      "speed": 4.042,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8357745,
+      "longitude": 121.5156232,
+      "timestamp": 1796136151919,
+      "time": "2026-12-01T14:42:31.919Z",
+      "speed": 3.86,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8357385,
+      "longitude": 121.5156182,
+      "timestamp": 1796136152919,
+      "time": "2026-12-01T14:42:32.919Z",
+      "speed": 4.033,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8357026,
+      "longitude": 121.5156128,
+      "timestamp": 1796136153919,
+      "time": "2026-12-01T14:42:33.919Z",
+      "speed": 4.031,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356692,
+      "longitude": 121.5156188,
+      "timestamp": 1796136154919,
+      "time": "2026-12-01T14:42:34.919Z",
+      "speed": 3.758,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356335,
+      "longitude": 121.515626,
+      "timestamp": 1796136155919,
+      "time": "2026-12-01T14:42:35.919Z",
+      "speed": 4.032,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8355994,
+      "longitude": 121.515633,
+      "timestamp": 1796136156919,
+      "time": "2026-12-01T14:42:36.919Z",
+      "speed": 3.848,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8355651,
+      "longitude": 121.5156462,
+      "timestamp": 1796136157919,
+      "time": "2026-12-01T14:42:37.919Z",
+      "speed": 4.018,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8355299,
+      "longitude": 121.5156574,
+      "timestamp": 1796136158919,
+      "time": "2026-12-01T14:42:38.919Z",
+      "speed": 4.062,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8354948,
+      "longitude": 121.5156689,
+      "timestamp": 1796136159919,
+      "time": "2026-12-01T14:42:39.919Z",
+      "speed": 4.054,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8354595,
+      "longitude": 121.5156808,
+      "timestamp": 1796136160919,
+      "time": "2026-12-01T14:42:40.919Z",
+      "speed": 4.081,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8354242,
+      "longitude": 121.5156928,
+      "timestamp": 1796136161919,
+      "time": "2026-12-01T14:42:41.919Z",
+      "speed": 4.097,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8353885,
+      "longitude": 121.5157052,
+      "timestamp": 1796136162919,
+      "time": "2026-12-01T14:42:42.919Z",
+      "speed": 4.132,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.835353,
+      "longitude": 121.5157177,
+      "timestamp": 1796136163919,
+      "time": "2026-12-01T14:42:43.919Z",
+      "speed": 4.129,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8353175,
+      "longitude": 121.5157316,
+      "timestamp": 1796136164919,
+      "time": "2026-12-01T14:42:44.919Z",
+      "speed": 4.161,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8352819,
+      "longitude": 121.5157454,
+      "timestamp": 1796136165919,
+      "time": "2026-12-01T14:42:45.919Z",
+      "speed": 4.177,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8352461,
+      "longitude": 121.515759,
+      "timestamp": 1796136166919,
+      "time": "2026-12-01T14:42:46.919Z",
+      "speed": 4.19,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.83521,
+      "longitude": 121.5157727,
+      "timestamp": 1796136167919,
+      "time": "2026-12-01T14:42:47.919Z",
+      "speed": 4.218,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8351739,
+      "longitude": 121.5157863,
+      "timestamp": 1796136168919,
+      "time": "2026-12-01T14:42:48.919Z",
+      "speed": 4.219,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8351374,
+      "longitude": 121.5158,
+      "timestamp": 1796136169919,
+      "time": "2026-12-01T14:42:49.919Z",
+      "speed": 4.26,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8351004,
+      "longitude": 121.5158128,
+      "timestamp": 1796136170919,
+      "time": "2026-12-01T14:42:50.919Z",
+      "speed": 4.29,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8350636,
+      "longitude": 121.5158257,
+      "timestamp": 1796136171919,
+      "time": "2026-12-01T14:42:51.919Z",
+      "speed": 4.278,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8350267,
+      "longitude": 121.5158388,
+      "timestamp": 1796136172919,
+      "time": "2026-12-01T14:42:52.919Z",
+      "speed": 4.285,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8349899,
+      "longitude": 121.5158519,
+      "timestamp": 1796136173919,
+      "time": "2026-12-01T14:42:53.919Z",
+      "speed": 4.283,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8349528,
+      "longitude": 121.5158652,
+      "timestamp": 1796136174919,
+      "time": "2026-12-01T14:42:54.919Z",
+      "speed": 4.31,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8349155,
+      "longitude": 121.5158787,
+      "timestamp": 1796136175919,
+      "time": "2026-12-01T14:42:55.919Z",
+      "speed": 4.347,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8348782,
+      "longitude": 121.5158932,
+      "timestamp": 1796136176919,
+      "time": "2026-12-01T14:42:56.919Z",
+      "speed": 4.376,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8348427,
+      "longitude": 121.5159102,
+      "timestamp": 1796136177919,
+      "time": "2026-12-01T14:42:57.919Z",
+      "speed": 4.259,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8348078,
+      "longitude": 121.515931,
+      "timestamp": 1796136178919,
+      "time": "2026-12-01T14:42:58.919Z",
+      "speed": 4.364,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8347727,
+      "longitude": 121.5159518,
+      "timestamp": 1796136179919,
+      "time": "2026-12-01T14:42:59.919Z",
+      "speed": 4.38,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8347455,
+      "longitude": 121.5159808,
+      "timestamp": 1796136180919,
+      "time": "2026-12-01T14:43:00.919Z",
+      "speed": 4.104,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8347177,
+      "longitude": 121.5160129,
+      "timestamp": 1796136181919,
+      "time": "2026-12-01T14:43:01.919Z",
+      "speed": 4.362,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8346935,
+      "longitude": 121.5160445,
+      "timestamp": 1796136182919,
+      "time": "2026-12-01T14:43:02.919Z",
+      "speed": 4.043,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8346754,
+      "longitude": 121.516085,
+      "timestamp": 1796136183919,
+      "time": "2026-12-01T14:43:03.919Z",
+      "speed": 4.368,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8346572,
+      "longitude": 121.5161253,
+      "timestamp": 1796136184919,
+      "time": "2026-12-01T14:43:04.919Z",
+      "speed": 4.354,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8346472,
+      "longitude": 121.5161654,
+      "timestamp": 1796136185919,
+      "time": "2026-12-01T14:43:05.919Z",
+      "speed": 4.009,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8346407,
+      "longitude": 121.5162101,
+      "timestamp": 1796136186919,
+      "time": "2026-12-01T14:43:06.919Z",
+      "speed": 4.34,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8346342,
+      "longitude": 121.5162517,
+      "timestamp": 1796136187919,
+      "time": "2026-12-01T14:43:07.919Z",
+      "speed": 4.054,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8346382,
+      "longitude": 121.5162963,
+      "timestamp": 1796136188919,
+      "time": "2026-12-01T14:43:08.919Z",
+      "speed": 4.307,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8346424,
+      "longitude": 121.5163406,
+      "timestamp": 1796136189919,
+      "time": "2026-12-01T14:43:09.919Z",
+      "speed": 4.269,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8346504,
+      "longitude": 121.5163816,
+      "timestamp": 1796136190919,
+      "time": "2026-12-01T14:43:10.919Z",
+      "speed": 4.038,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8346664,
+      "longitude": 121.5164214,
+      "timestamp": 1796136191919,
+      "time": "2026-12-01T14:43:11.919Z",
+      "speed": 4.214,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8346826,
+      "longitude": 121.5164611,
+      "timestamp": 1796136192919,
+      "time": "2026-12-01T14:43:12.919Z",
+      "speed": 4.22,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8347047,
+      "longitude": 121.5164949,
+      "timestamp": 1796136193919,
+      "time": "2026-12-01T14:43:13.919Z",
+      "speed": 4.077,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8347326,
+      "longitude": 121.5165243,
+      "timestamp": 1796136194919,
+      "time": "2026-12-01T14:43:14.919Z",
+      "speed": 4.199,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8347601,
+      "longitude": 121.516554,
+      "timestamp": 1796136195919,
+      "time": "2026-12-01T14:43:15.919Z",
+      "speed": 4.193,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8347919,
+      "longitude": 121.5165722,
+      "timestamp": 1796136196919,
+      "time": "2026-12-01T14:43:16.919Z",
+      "speed": 3.947,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8348254,
+      "longitude": 121.516591,
+      "timestamp": 1796136197919,
+      "time": "2026-12-01T14:43:17.919Z",
+      "speed": 4.153,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8348568,
+      "longitude": 121.5166068,
+      "timestamp": 1796136198919,
+      "time": "2026-12-01T14:43:18.919Z",
+      "speed": 3.802,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8348938,
+      "longitude": 121.5166131,
+      "timestamp": 1796136199919,
+      "time": "2026-12-01T14:43:19.919Z",
+      "speed": 4.161,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8349304,
+      "longitude": 121.5166215,
+      "timestamp": 1796136200919,
+      "time": "2026-12-01T14:43:20.919Z",
+      "speed": 4.154,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8349646,
+      "longitude": 121.5166238,
+      "timestamp": 1796136201919,
+      "time": "2026-12-01T14:43:21.919Z",
+      "speed": 3.813,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8350016,
+      "longitude": 121.5166183,
+      "timestamp": 1796136202919,
+      "time": "2026-12-01T14:43:22.919Z",
+      "speed": 4.15,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8350385,
+      "longitude": 121.5166125,
+      "timestamp": 1796136203919,
+      "time": "2026-12-01T14:43:23.919Z",
+      "speed": 4.141,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8350738,
+      "longitude": 121.5166023,
+      "timestamp": 1796136204919,
+      "time": "2026-12-01T14:43:24.919Z",
+      "speed": 4.05,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8351098,
+      "longitude": 121.5165895,
+      "timestamp": 1796136205919,
+      "time": "2026-12-01T14:43:25.919Z",
+      "speed": 4.185,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8351455,
+      "longitude": 121.516575,
+      "timestamp": 1796136206919,
+      "time": "2026-12-01T14:43:26.919Z",
+      "speed": 4.201,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8351813,
+      "longitude": 121.5165607,
+      "timestamp": 1796136207919,
+      "time": "2026-12-01T14:43:27.919Z",
+      "speed": 4.213,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8352173,
+      "longitude": 121.5165465,
+      "timestamp": 1796136208919,
+      "time": "2026-12-01T14:43:28.919Z",
+      "speed": 4.224,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8352535,
+      "longitude": 121.5165325,
+      "timestamp": 1796136209919,
+      "time": "2026-12-01T14:43:29.919Z",
+      "speed": 4.241,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8352897,
+      "longitude": 121.5165186,
+      "timestamp": 1796136210919,
+      "time": "2026-12-01T14:43:30.919Z",
+      "speed": 4.235,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.835326,
+      "longitude": 121.5165048,
+      "timestamp": 1796136211919,
+      "time": "2026-12-01T14:43:31.919Z",
+      "speed": 4.25,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8353624,
+      "longitude": 121.5164908,
+      "timestamp": 1796136212919,
+      "time": "2026-12-01T14:43:32.919Z",
+      "speed": 4.259,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8353987,
+      "longitude": 121.5164768,
+      "timestamp": 1796136213919,
+      "time": "2026-12-01T14:43:33.919Z",
+      "speed": 4.255,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8354353,
+      "longitude": 121.516463,
+      "timestamp": 1796136214919,
+      "time": "2026-12-01T14:43:34.919Z",
+      "speed": 4.278,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8354719,
+      "longitude": 121.5164492,
+      "timestamp": 1796136215919,
+      "time": "2026-12-01T14:43:35.919Z",
+      "speed": 4.28,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8355088,
+      "longitude": 121.5164353,
+      "timestamp": 1796136216919,
+      "time": "2026-12-01T14:43:36.919Z",
+      "speed": 4.309,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8355458,
+      "longitude": 121.5164215,
+      "timestamp": 1796136217919,
+      "time": "2026-12-01T14:43:37.919Z",
+      "speed": 4.316,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8355834,
+      "longitude": 121.5164098,
+      "timestamp": 1796136218919,
+      "time": "2026-12-01T14:43:38.919Z",
+      "speed": 4.332,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356211,
+      "longitude": 121.5163977,
+      "timestamp": 1796136219919,
+      "time": "2026-12-01T14:43:39.919Z",
+      "speed": 4.344,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356584,
+      "longitude": 121.5163853,
+      "timestamp": 1796136220919,
+      "time": "2026-12-01T14:43:40.919Z",
+      "speed": 4.31,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8356955,
+      "longitude": 121.5163728,
+      "timestamp": 1796136221919,
+      "time": "2026-12-01T14:43:41.919Z",
+      "speed": 4.301,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8357325,
+      "longitude": 121.5163601,
+      "timestamp": 1796136222919,
+      "time": "2026-12-01T14:43:42.919Z",
+      "speed": 4.286,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8357692,
+      "longitude": 121.5163473,
+      "timestamp": 1796136223919,
+      "time": "2026-12-01T14:43:43.919Z",
+      "speed": 4.259,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358042,
+      "longitude": 121.5163327,
+      "timestamp": 1796136224919,
+      "time": "2026-12-01T14:43:44.919Z",
+      "speed": 4.135,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358386,
+      "longitude": 121.5163135,
+      "timestamp": 1796136225919,
+      "time": "2026-12-01T14:43:45.919Z",
+      "speed": 4.245,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8358729,
+      "longitude": 121.5162942,
+      "timestamp": 1796136226919,
+      "time": "2026-12-01T14:43:46.919Z",
+      "speed": 4.237,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359014,
+      "longitude": 121.5162682,
+      "timestamp": 1796136227919,
+      "time": "2026-12-01T14:43:47.919Z",
+      "speed": 4.029,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359286,
+      "longitude": 121.5162377,
+      "timestamp": 1796136228919,
+      "time": "2026-12-01T14:43:48.919Z",
+      "speed": 4.2,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359554,
+      "longitude": 121.5162076,
+      "timestamp": 1796136229919,
+      "time": "2026-12-01T14:43:49.919Z",
+      "speed": 4.146,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359711,
+      "longitude": 121.5161702,
+      "timestamp": 1796136230919,
+      "time": "2026-12-01T14:43:50.919Z",
+      "speed": 3.986,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359871,
+      "longitude": 121.5161319,
+      "timestamp": 1796136231919,
+      "time": "2026-12-01T14:43:51.919Z",
+      "speed": 4.071,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8360008,
+      "longitude": 121.5160957,
+      "timestamp": 1796136232919,
+      "time": "2026-12-01T14:43:52.919Z",
+      "speed": 3.792,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8360062,
+      "longitude": 121.5160541,
+      "timestamp": 1796136233919,
+      "time": "2026-12-01T14:43:53.919Z",
+      "speed": 4.033,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8360116,
+      "longitude": 121.5160129,
+      "timestamp": 1796136234919,
+      "time": "2026-12-01T14:43:54.919Z",
+      "speed": 3.988,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8360136,
+      "longitude": 121.515975,
+      "timestamp": 1796136235919,
+      "time": "2026-12-01T14:43:55.919Z",
+      "speed": 3.649,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8360093,
+      "longitude": 121.5159342,
+      "timestamp": 1796136236919,
+      "time": "2026-12-01T14:43:56.919Z",
+      "speed": 3.941,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8360049,
+      "longitude": 121.5158943,
+      "timestamp": 1796136237919,
+      "time": "2026-12-01T14:43:57.919Z",
+      "speed": 3.863,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359978,
+      "longitude": 121.51586,
+      "timestamp": 1796136238919,
+      "time": "2026-12-01T14:43:58.919Z",
+      "speed": 3.385,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359848,
+      "longitude": 121.5158284,
+      "timestamp": 1796136239919,
+      "time": "2026-12-01T14:43:59.919Z",
+      "speed": 3.368,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359727,
+      "longitude": 121.5157993,
+      "timestamp": 1796136240919,
+      "time": "2026-12-01T14:44:00.919Z",
+      "speed": 3.092,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359614,
+      "longitude": 121.5157722,
+      "timestamp": 1796136241919,
+      "time": "2026-12-01T14:44:01.919Z",
+      "speed": 2.896,
+      "nearCheckpoint": null
+    },
+    {
+      "latitude": 30.8359539,
+      "longitude": 121.5157627,
+      "timestamp": 1796136242919,
+      "time": "2026-12-01T14:44:02.919Z",
+      "speed": 1.236,
+      "nearCheckpoint": null
+    }
+  ]
+}
