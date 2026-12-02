@@ -12,9 +12,16 @@ desktop.ini
 tmp/
 *.log
 
-# Reverse-engineering / third-party archives (never commit)
+# Reverse-engineering / third-party runtimes & local build outputs (never commit)
 *.wxapkg
 wx[0-9a-f]*/
+wmpf-workbench/
+wmpf-campus-run/build/
+wmpf-campus-run/data/
+wmpf-campus-run/out/
+wmpf-campus-run/internal/bundle/bin/*.exe
+wmpf-campus-run/cmd/shnu-campus-run/frontend/dist/
+dist/
 
 # Node / Python
 node_modules/

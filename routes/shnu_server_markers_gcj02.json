@@ -1,0 +1,57 @@
+{
+  "capturedAt": "2026-12-02T04:30:51.169Z",
+  "markers": [
+    {
+      "id": "an2",
+      "num": 0,
+      "title": "区域2-起始点2",
+      "latitude": 30.837721,
+      "longitude": 121.518181,
+      "iconPath": "../../icon/redOne.png",
+      "wgs84": {
+        "latitude": 30.8399996,
+        "longitude": 121.5138322
+      },
+      "deltaVsPresetMeters": 0
+    },
+    {
+      "id": "bn4",
+      "num": 1,
+      "title": "区域2-经过点1-4",
+      "latitude": 30.834883,
+      "longitude": 121.520928,
+      "iconPath": "../../icon/redTwo.png",
+      "wgs84": {
+        "latitude": 30.8371712,
+        "longitude": 121.5165891
+      },
+      "deltaVsPresetMeters": 0
+    },
+    {
+      "id": "cn4",
+      "num": 2,
+      "title": "区域2-经过点2-4",
+      "latitude": 30.835872,
+      "longitude": 121.519261,
+      "iconPath": "../../icon/redThree.png",
+      "wgs84": {
+        "latitude": 30.8381548,
+        "longitude": 121.5149161
+      },
+      "deltaVsPresetMeters": 0
+    },
+    {
+      "id": "d2",
+      "num": 3,
+      "title": "终点2",
+      "latitude": 30.835306,
+      "longitude": 121.517498,
+      "iconPath": "../../icon/hongzhong.png",
+      "wgs84": {
+        "latitude": 30.837584,
+        "longitude": 121.513147
+      },
+      "deltaVsPresetMeters": 0
+    }
+  ]
+}

@@ -1,0 +1,507 @@
+import './styles.css';
+import userscriptSource from '../assets/wmpf-gps-userscript.js?raw';
+import presetWaypointsRaw from '../assets/shnu_fengxian_waypoints_wgs84.json';
+import { createWailsHostBridge } from './lib/wailsBridge';
+import { CampusRunController, extractSessionWsUrl } from './lib/runner';
+import type {
+  LogEntry,
+  LoginStatusResp,
+  RouteItem,
+  RunOptions,
+  RunnerTelemetry,
+  RuntimeHealthResp,
+  Waypoint,
+} from './lib/types';
+
+function byId<T extends HTMLElement>(id: string): T {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`Missing element #${id}`);
+  return el as T;
+}
+
+function escapeHtml(s: unknown): string {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function errMsg(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
+const presetWaypoints: Waypoint[] = Array.isArray(presetWaypointsRaw)
+  ? (presetWaypointsRaw as Waypoint[])
+  : (((presetWaypointsRaw as { waypoints?: Waypoint[] }).waypoints ?? []) as Waypoint[]);
+
+let qrGen = 0;
+let qrTimer: ReturnType<typeof setInterval> | null = null;
+let allLogs: LogEntry[] = [];
+let pollBusy = false;
+let liveTickerEl: HTMLDivElement | null = null;
+
+function appendLog(entry: LogEntry): void {
+  if (!entry || !entry.message) return;
+  allLogs.push(entry);
+  if (allLogs.length > 500) allLogs = allLogs.slice(-500);
+  const box = byId<HTMLDivElement>('console');
+  const div = document.createElement('div');
+  div.className = 'log-line ' + (entry.level || 'info');
+  div.innerHTML =
+    `<span class="log-t">${escapeHtml(entry.time || '--:--:--')}</span>` +
+    `<span class="log-src">[${escapeHtml(entry.source || 'app')}]</span>` +
+    `<span class="log-msg">${escapeHtml(entry.message)}</span>`;
+  if (liveTickerEl && liveTickerEl.parentNode === box) {
+    box.insertBefore(div, liveTickerEl);
+  } else {
+    box.appendChild(div);
+  }
+  while (box.children.length > 501) box.removeChild(box.firstChild!);
+  box.scrollTop = box.scrollHeight;
+}
+
+function updateLiveTickerInConsole(text: string): void {
+  const box = byId<HTMLDivElement>('console');
+  const trimmed = (text || '').trim();
+  if (!trimmed) {
+    if (liveTickerEl && liveTickerEl.parentNode === box) {
+      box.removeChild(liveTickerEl);
+    }
+    liveTickerEl = null;
+    return;
+  }
+  if (!liveTickerEl) {
+    liveTickerEl = document.createElement('div');
+    liveTickerEl.className = 'log-line ticker-live';
+  }
+  const now = new Date();
+  const t = [now.getHours(), now.getMinutes(), now.getSeconds()]
+    .map((n) => String(n).padStart(2, '0'))
+    .join(':');
+  liveTickerEl.innerHTML =
+    `<span class="log-t">${t}</span>` +
+    `<span class="log-src">[live]</span>` +
+    `<span class="log-msg">${escapeHtml(trimmed)}</span>`;
+  if (liveTickerEl.parentNode !== box) {
+    box.appendChild(liveTickerEl);
+  }
+  box.scrollTop = box.scrollHeight;
+}
+
+function renderTelemetry(tel: RunnerTelemetry): void {
+  const stage = tel.stage || '待机';
+  const pillStage = byId<HTMLSpanElement>('pillStage');
+  pillStage.innerHTML = `<span class="dot"></span>${escapeHtml(stage)}`;
+  pillStage.className = 'pill ' + (tel.running ? 'busy' : stage === '已自动提交' ? 'up' : '');
+
+  const target = tel.targetKm > 0 ? tel.targetKm : 2.0;
+  const km = Number(tel.mileageKm || 0);
+  const pct = tel.progressPct > 0 ? tel.progressPct : Math.min(100, (km / target) * 100);
+
+  byId('mMileage').textContent = `${km.toFixed(2)} / ${target.toFixed(2)} km`;
+  byId('mSpeed').textContent = `${Number(tel.speedMps || 0).toFixed(2)} m/s`;
+  byId('mTime').textContent = `${tel.elapsed || '00:00'} · ${tel.pointIndex || 0}/${tel.pointTotal || 0}`;
+  byId('mGreen').textContent = `${tel.greenCount || 0} / ${tel.totalCps || 4}`;
+  byId('mPct').textContent = `${pct.toFixed(1)}%`;
+  byId<HTMLDivElement>('progFill').style.width = `${Math.max(0, Math.min(100, pct))}%`;
+
+  const pills = byId('cpPills').querySelectorAll('.cp-pill');
+  pills.forEach((p, idx) => {
+    p.classList.toggle('green', idx < (tel.greenCount || 0));
+  });
+  if (tel.nextCpStatus) {
+    byId('nextCpHint').textContent = tel.nextCpStatus;
+  }
+  if (tel.running && tel.rawTicker) {
+    updateLiveTickerInConsole(tel.rawTicker);
+  } else if (!tel.running) {
+    updateLiveTickerInConsole('');
+  }
+  byId<HTMLButtonElement>('btnStopRunner').disabled = !tel.running;
+  byId<HTMLButtonElement>('btnOneClick').disabled = Boolean(tel.running);
+  byId<HTMLButtonElement>('btnRunOnly').disabled = Boolean(tel.running);
+}
+
+const controller = new CampusRunController(
+  createWailsHostBridge(),
+  { userscriptSource, presetWaypoints },
+  { onLog: appendLog, onTelemetry: renderTelemetry }
+);
+
+function renderHealth(h: RuntimeHealthResp): void {
+  const pRt = byId('pillRuntime');
+  pRt.className = 'pill' + (h.runtime_exists ? ' up' : '');
+  pRt.innerHTML = `<span class="dot"></span>运行库${h.runtime_exists ? '就绪' : '缺失'}`;
+
+  const pDump = byId('pillDump');
+  pDump.className = 'pill' + (h.dump_reachable ? ' up' : '');
+  pDump.innerHTML = `<span class="dot"></span>授权服务`;
+
+  const active = extractSessionWsUrl(Array.isArray(h.sessions) ? h.sessions : []);
+  const pCdp = byId('pillCdp');
+  pCdp.className = 'pill' + (active ? ' up' : '');
+  pCdp.innerHTML = `<span class="dot"></span>${active ? '小程序已运行' : '小程序未启动'}`;
+}
+
+function renderAccounts(data: LoginStatusResp): void {
+  const box = byId<HTMLDivElement>('accList');
+  const healthy = data?.login_service?.healthy !== false;
+  if (!healthy && data?.diagnostic?.message) {
+    box.innerHTML = `<div class="hint">${escapeHtml(data.diagnostic.message)}</div>`;
+    return;
+  }
+  const list = Array.isArray(data?.accounts) ? data.accounts : [];
+  if (list.length === 0) {
+    box.innerHTML = '<div class="hint">尚无已保存微信账号，请在下方扫码登录。</div>';
+    return;
+  }
+  box.innerHTML = '';
+  for (const acc of list) {
+    const isCur = Boolean(acc.current || (data.selected_account && acc.openid === data.selected_account));
+    const displayName = acc.nickname || acc.nickName || acc.openid;
+    const item = document.createElement('div');
+    item.className = 'acc-item' + (isCur ? ' current' : '');
+    const avatarHtml = acc.avatar
+      ? `<img class="acc-avatar" src="${escapeHtml(acc.avatar)}" />`
+      : '<div class="acc-avatar"></div>';
+    item.innerHTML =
+      avatarHtml +
+      '<div class="acc-meta">' +
+      `<div class="acc-name">${escapeHtml(displayName)}</div>` +
+      '<div class="acc-sub">' +
+      `<span class="tag ${acc.online ? 'online' : 'offline'}">${acc.online ? '在线' : '离线'}</span>` +
+      (isCur ? '<span class="tag cur">当前</span>' : '') +
+      '</div></div>' +
+      '<div class="btn-row">' +
+      (isCur ? '' : `<button class="btn sm" data-act="select" data-openid="${escapeHtml(acc.openid)}">切换</button>`) +
+      `<button class="btn sm danger" data-act="delete" data-openid="${escapeHtml(acc.openid)}" aria-label="删除账号" title="删除账号">×</button>` +
+      '</div>';
+
+    const sw = item.querySelector<HTMLButtonElement>('button[data-act="select"]');
+    if (sw) {
+      sw.addEventListener('click', async () => {
+        sw.disabled = true;
+        try {
+          const updated = await controller.selectAccount(acc.openid);
+          renderAccounts(updated);
+        } catch (e) {
+          controller.appendLog('err', 'ui', `切换账号失败: ${errMsg(e)}`);
+        }
+      });
+    }
+    const del = item.querySelector<HTMLButtonElement>('button[data-act="delete"]');
+    if (del) {
+      del.addEventListener('click', async () => {
+        del.disabled = true;
+        try {
+          const updated = await controller.deleteAccount(acc.openid);
+          renderAccounts(updated);
+        } catch (e) {
+          controller.appendLog('err', 'ui', `移除账号失败: ${errMsg(e)}`);
+        }
+      });
+    }
+    box.appendChild(item);
+  }
+}
+
+function formatRouteLabel(r: RouteItem): string {
+  const kb = (r.size / 1024).toFixed(1) + ' KB';
+  if (r.name === 'shnu_fengxian_2km_gcj02.json') {
+    return `【默认推荐】奉贤 2km 完整轨迹 (GCJ-02 JSON · ${kb})`;
+  }
+  return `${r.name} (${kb})`;
+}
+
+async function loadRoutes(): Promise<void> {
+  try {
+    const items = await controller.listRoutes();
+    const sel = byId<HTMLSelectElement>('routeSelect');
+    const prev = sel.value;
+    sel.innerHTML = '';
+    for (const r of items) {
+      const opt = document.createElement('option');
+      opt.value = r.path;
+      opt.textContent = formatRouteLabel(r);
+      sel.appendChild(opt);
+    }
+    if (prev && Array.from(sel.options).some((o) => o.value === prev)) {
+      sel.value = prev;
+    }
+  } catch (e) {
+    controller.appendLog('err', 'ui', `读取路线列表失败: ${errMsg(e)}`);
+  }
+}
+
+async function refreshAll(): Promise<void> {
+  try {
+    const [h, acc] = await Promise.all([controller.getRuntimeHealth(), controller.getLoginStatus()]);
+    renderHealth(h);
+    renderAccounts(acc);
+  } catch {
+    // ignore transient poll error
+  }
+}
+
+async function pollLoop(gen: number, sessionId: string): Promise<void> {
+  while (gen === qrGen) {
+    try {
+      const res = await controller.pollQR(sessionId);
+      if (gen !== qrGen) return;
+      const st = res.status || '';
+      if (st === 'waiting' || st === 'pending' || st === '') {
+        byId('qrStatus').textContent = '等待手机微信扫描…';
+      } else if (st === 'authorized' || st === 'scanned') {
+        byId('qrBox').className = 'qr-box ready scanned';
+        byId('qrStatus').textContent = '已扫码，请在手机上点击确认登录';
+      } else if (st === 'confirmed') {
+        if (qrTimer) {
+          clearInterval(qrTimer);
+          qrTimer = null;
+        }
+        const box = byId('qrBox');
+        box.className = 'qr-box done';
+        box.textContent = '✓ 登录成功';
+        byId<HTMLDivElement>('qrBarFill').style.width = '100%';
+        byId('qrStatus').textContent = `登录成功：${res.nickname || res.openid || ''}`;
+        const acc = await controller.getLoginStatus();
+        renderAccounts(acc);
+        return;
+      } else if (st === 'expired' || st === 'cancelled' || st === 'canceled') {
+        if (qrTimer) {
+          clearInterval(qrTimer);
+          qrTimer = null;
+        }
+        const box = byId('qrBox');
+        box.className = 'qr-box';
+        box.textContent = st === 'expired' ? '二维码已过期' : '已取消登录';
+        byId('qrStatus').textContent = '请重新点击「生成二维码」';
+        return;
+      }
+    } catch (e) {
+      if (gen !== qrGen) return;
+      if (qrTimer) {
+        clearInterval(qrTimer);
+        qrTimer = null;
+      }
+      byId('qrStatus').textContent = `轮询中断: ${errMsg(e)}`;
+      return;
+    }
+    await new Promise((r) => setTimeout(r, 1200));
+  }
+}
+
+async function createQR(): Promise<void> {
+  const gen = ++qrGen;
+  if (qrTimer) {
+    clearInterval(qrTimer);
+    qrTimer = null;
+  }
+  const box = byId('qrBox');
+  const btn = byId<HTMLButtonElement>('btnCreateQr');
+  box.className = 'qr-box';
+  box.textContent = '正在请求登录二维码…';
+  byId('qrStatus').textContent = '正在生成二维码…';
+  byId<HTMLDivElement>('qrBarFill').style.width = '0%';
+  btn.disabled = true;
+
+  try {
+    const qr = await controller.createQR();
+    if (gen !== qrGen) return;
+    box.className = 'qr-box ready';
+    box.innerHTML = `<img src="${escapeHtml(qr.image_base64)}" alt="微信登录二维码" />`;
+    byId('qrStatus').textContent = '请使用手机微信扫描二维码';
+    const totalMs = Math.max(30_000, (qr.ttl_seconds || 240) * 1000);
+    const startMs = Date.now();
+    qrTimer = setInterval(() => {
+      if (gen !== qrGen) {
+        if (qrTimer) clearInterval(qrTimer);
+        return;
+      }
+      const pct = Math.min(100, ((Date.now() - startMs) / totalMs) * 100);
+      byId<HTMLDivElement>('qrBarFill').style.width = `${pct.toFixed(1)}%`;
+    }, 500);
+    void pollLoop(gen, qr.session_id);
+  } catch (e) {
+    box.className = 'qr-box';
+    box.textContent = '生成失败';
+    byId('qrStatus').textContent = `失败: ${errMsg(e)}`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function readRunOptions(): RunOptions {
+  return {
+    routePath: byId<HTMLSelectElement>('routeSelect').value,
+    autoCheckin: byId<HTMLInputElement>('chkAutoCheckin').checked,
+    autoFinish: byId<HTMLInputElement>('chkAutoFinish').checked,
+    autoStart: byId<HTMLInputElement>('chkAutoStart').checked,
+    force: false,
+  };
+}
+
+function wireEvents(): void {
+  byId('btnCreateQr').addEventListener('click', () => {
+    void createQR();
+  });
+
+  const closeKeepAliveModal = () => byId('keepAliveModal').classList.remove('open');
+  byId('btnKeepAliveHelp').addEventListener('click', () => byId('keepAliveModal').classList.add('open'));
+  byId('btnCloseKeepAliveModal').addEventListener('click', closeKeepAliveModal);
+  byId('btnOkKeepAliveModal').addEventListener('click', closeKeepAliveModal);
+  byId('keepAliveModal').addEventListener('click', (ev) => {
+    if (ev.target === byId('keepAliveModal')) closeKeepAliveModal();
+  });
+
+  byId('btnRefreshAcc').addEventListener('click', async () => {
+    const btn = byId<HTMLButtonElement>('btnRefreshAcc');
+    btn.disabled = true;
+    try {
+      const acc = await controller.refreshAccount();
+      renderAccounts(acc);
+    } catch (e) {
+      controller.appendLog('err', 'ui', `账号刷新失败: ${errMsg(e)}`);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  byId('btnNewSeed').addEventListener('click', async () => {
+    const btn = byId<HTMLButtonElement>('btnNewSeed');
+    btn.disabled = true;
+    try {
+      const pm = Number(byId<HTMLInputElement>('paceMin').value) || 4;
+      const ps = Number(byId<HTMLInputElement>('paceSec').value) || 15;
+      await controller.regenerateRandomSeed(pm, ps, 2.06);
+      await loadRoutes();
+    } catch (e) {
+      controller.appendLog('err', 'ui', `生成新种子失败: ${errMsg(e)}`);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  byId('btnOpenRoutes').addEventListener('click', async () => {
+    try {
+      await controller.openRoutesFolder();
+    } catch (e) {
+      controller.appendLog('err', 'ui', errMsg(e));
+    }
+  });
+
+  const closeSeedModal = () => byId('seedModal').classList.remove('open');
+  byId('btnSeedHelp').addEventListener('click', () => byId('seedModal').classList.add('open'));
+  byId('btnCloseSeedModal').addEventListener('click', closeSeedModal);
+  byId('btnOkSeedModal').addEventListener('click', closeSeedModal);
+  byId('seedModal').addEventListener('click', (ev) => {
+    if (ev.target === byId('seedModal')) closeSeedModal();
+  });
+  window.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') {
+      closeSeedModal();
+      closeKeepAliveModal();
+    }
+  });
+
+  byId('btnReloadRoutes').addEventListener('click', async () => {
+    await loadRoutes();
+    controller.appendLog('info', 'ui', '已重新扫描本地 routes 目录');
+  });
+
+  byId('btnDumpMarkers').addEventListener('click', async () => {
+    const btn = byId<HTMLButtonElement>('btnDumpMarkers');
+    btn.disabled = true;
+    try {
+      await controller.dumpLiveMarkers();
+    } catch (e) {
+      controller.appendLog('err', 'ui', errMsg(e));
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  byId('btnOneClick').addEventListener('click', async () => {
+    const btn = byId<HTMLButtonElement>('btnOneClick');
+    btn.disabled = true;
+    try {
+      await controller.oneClickLaunchAndRun(readRunOptions());
+    } catch (e) {
+      controller.appendLog('err', 'ui', `启动失败: ${errMsg(e)}`);
+      btn.disabled = false;
+    }
+  });
+
+  byId('btnLaunchOnly').addEventListener('click', async () => {
+    const btn = byId<HTMLButtonElement>('btnLaunchOnly');
+    btn.disabled = true;
+    try {
+      await controller.launchMiniProgramOnly();
+      await refreshAll();
+    } catch (e) {
+      controller.appendLog('err', 'ui', `打开小程序失败: ${errMsg(e)}`);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  byId('btnRunOnly').addEventListener('click', async () => {
+    try {
+      await controller.startRunnerOnly(readRunOptions());
+    } catch (e) {
+      controller.appendLog('err', 'ui', `启动脚本失败: ${errMsg(e)}`);
+    }
+  });
+
+  byId('btnStopRunner').addEventListener('click', () => {
+    controller.stopRunner();
+  });
+
+  byId('btnCloseApp').addEventListener('click', async () => {
+    try {
+      await controller.closeMiniProgram();
+      await refreshAll();
+    } catch (e) {
+      controller.appendLog('err', 'ui', `关闭小程序失败: ${errMsg(e)}`);
+    }
+  });
+
+  byId('btnClearLog').addEventListener('click', () => {
+    allLogs = [];
+    liveTickerEl = null;
+    byId('console').innerHTML = '';
+    controller.clearLogs();
+  });
+
+  byId('btnCopyLog').addEventListener('click', () => {
+    const txt = allLogs.map((e) => `${e.time} [${e.source}] ${e.message}`).join('\n');
+    navigator.clipboard
+      .writeText(txt)
+      .then(() => controller.appendLog('info', 'ui', '已复制全部日志到剪贴板'))
+      .catch(() => {});
+  });
+}
+
+window.addEventListener('DOMContentLoaded', async () => {
+  wireEvents();
+  try {
+    await controller.init();
+  } catch (e) {
+    controller.appendLog('err', 'app', `初始化失败: ${errMsg(e)}`);
+  }
+  await loadRoutes();
+  await refreshAll();
+
+  setInterval(async () => {
+    if (pollBusy) return;
+    pollBusy = true;
+    try {
+      const h = await controller.getRuntimeHealth();
+      renderHealth(h);
+    } catch {
+      // ignore
+    } finally {
+      pollBusy = false;
+    }
+  }, 2500);
+});

@@ -1,0 +1,35 @@
+WMPFWorkbench-go
+Copyright 2026 Huo
+
+This product includes software developed by the WMPFWorkbench-go project.
+
+Licensed under the Apache License, Version 2.0 (the "License"); you may not
+use this product except in compliance with the License. A copy of the License
+is included in the LICENSE file at the root of this distribution.
+
+Third-party components are governed by their own licenses. See
+docs/THIRD_PARTY_NOTICES.md and docs/REFERENCES.md for the full inventory.
+Notable components:
+
+  - Frida 17.2.17 (LGPL-2.1-or-later), statically linked into the observer
+    worker. Corresponding source and relinking instructions: docs/FRIDA_RELINK.md.
+  - KillWxapkg by Ackites (MIT), vendored under vendor/KillWxapkg.
+  - Wails v2 (MIT), gorilla/websocket (BSD-3-Clause),
+    modelcontextprotocol/go-sdk (MIT), modernc.org/sqlite (BSD-3-Clause),
+    and the other dependencies listed in native/go.sum.
+
+When redistributing this product in source or binary form, retain this NOTICE
+file and the LICENSE file. Modified versions should add your own attribution
+here rather than removing the entries above.
+
+---
+
+SHNU-campus-run (https://github.com/Fishquito7/SHNU-campus-run)
+Adapted from WMPFWorkbench-go (https://github.com/yiyihuohuo/WMPFWorkbench-go, Apache-2.0):
+  - Removed reverse-engineering / inspection modules not used by the campus run
+    assistant (internal/dynamic WxapiCapture hooks, internal/mcpserver,
+    internal/netdb, internal/netlog, internal/catalog, internal/source,
+    internal/export, internal/wechat, internal/wxapkg, internal/loginsvc).
+  - Replaced GUI frontend with SHNU-campus-run TypeScript UI and CDP playback
+    controller, keeping login/runtime lifecycle and CDP bridge in-process with
+    runtimeManager.OnSetup disabled and loopback port isolation enabled.

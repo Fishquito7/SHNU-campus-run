@@ -1,0 +1,12 @@
+# Embedded native helpers (copied from local WMPF runtime/build at package time)
+internal/bundle/bin/*.exe
+
+# Frontend dependencies & Vite production bundle embedded into Go binary
+frontend/node_modules/
+cmd/shnu-campus-run/frontend/dist/
+
+# Build outputs & runtime data
+build/
+data/
+out/
+*.exe

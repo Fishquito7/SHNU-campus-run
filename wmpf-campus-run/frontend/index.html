@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SHNUCampusRun</title>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>SHNUCampusRun</span>
+      </div>
+      <div class="service-pills">
+        <span class="pill" id="pillRuntime"><span class="dot"></span>运行库</span>
+        <span class="pill" id="pillDump"><span class="dot"></span>授权服务</span>
+        <span class="pill" id="pillCdp"><span class="dot"></span>小程序会话</span>
+        <span class="pill busy" id="pillStage"><span class="dot"></span>待机</span>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="col col-left">
+        <div class="card">
+          <div class="card-hd">
+            <span class="card-title">1. 已登录微信账号</span>
+            <div class="btn-row">
+              <button class="btn sm" id="btnRefreshAcc">保活刷新</button>
+              <button class="btn sm icon-help" id="btnKeepAliveHelp" title="查看保活刷新说明">?</button>
+            </div>
+          </div>
+          <div class="acc-list" id="accList">
+            <div class="hint">正在初始化授权服务…</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-hd">
+            <span class="card-title">2. 微信扫码登录</span>
+            <button class="btn sm accent" id="btnCreateQr">生成二维码</button>
+          </div>
+          <div class="qr-wrap">
+            <div class="qr-box" id="qrBox">点击右上角「生成二维码」<br />使用手机微信扫码授权</div>
+            <div class="qr-bar"><div class="qr-bar-fill" id="qrBarFill"></div></div>
+            <div class="qr-status" id="qrStatus">等待生成二维码</div>
+          </div>
+          <div class="hint">账号仅保存在本机 <code>data\desktop\remote</code> 目录。支持扫码添加多个账号并一键切换或移除。</div>
+        </div>
+      </section>
+
+      <section class="col">
+        <div class="card">
+          <div class="card-hd">
+            <span class="card-title">3. 路线配置与运行控制</span>
+            <div class="btn-row">
+              <button class="btn sm" id="btnNewSeed" title="保持4点精确坐标，换新随机种子生成自然微调轨迹">换新随机种子</button>
+              <button class="btn sm icon-help" id="btnSeedHelp" title="查看随机种子原理说明">?</button>
+              <button class="btn sm" id="btnOpenRoutes" title="打开本地 routes 文件夹放入自定义 GPX/JSON">打开路线文件夹</button>
+              <button class="btn sm" id="btnReloadRoutes" title="重新扫描本地 routes 文件夹">刷新列表</button>
+            </div>
+          </div>
+
+          <div class="field-grid">
+            <select id="routeSelect"></select>
+            <div style="display:flex;align-items:center;gap:4px;">
+              <span class="hint">配速</span>
+              <input id="paceMin" type="number" value="4" min="3" max="10" style="width:52px;" />
+              <span class="hint">分</span>
+              <input id="paceSec" type="number" value="15" min="0" max="59" style="width:54px;" />
+              <span class="hint">秒</span>
+            </div>
+            <button class="btn sm" id="btnDumpMarkers">核对实时点位</button>
+          </div>
+          <div class="hint">路线存在本地 <code>routes\</code> 目录（默认提供 1 份奉贤 2km JSON）。自定义路线可直接放入 <b>GPX 1.1</b>（WGS-84 自动转 GCJ-02）或本工具 <b>JSON</b> 后点「刷新列表」，建议 1 秒采样且单步 ≤ 7 m。</div>
+
+          <div class="checks">
+            <label class="chk"><input type="checkbox" id="chkAutoCheckin" checked /> 自动经过打卡（pauseRun）</label>
+            <label class="chk"><input type="checkbox" id="chkAutoFinish" checked /> 达标自动结束提交（stopRun）</label>
+            <label class="chk"><input type="checkbox" id="chkAutoStart" checked /> 进跑步页自动点开始（startRun）</label>
+          </div>
+
+          <button class="btn primary big" id="btnOneClick">🚀 一键拉起小程序并等待登录后开跑</button>
+
+          <div class="btn-row">
+            <button class="btn" id="btnLaunchOnly" style="flex:1;">仅打开小程序</button>
+            <button class="btn" id="btnRunOnly" style="flex:1;">仅启动后台脚本</button>
+            <button class="btn danger" id="btnStopRunner" style="flex:1;" disabled>停止脚本</button>
+            <button class="btn danger" id="btnCloseApp" style="flex:1;">关闭小程序</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-hd">
+            <span class="card-title">4. 实时运行状态</span>
+            <span class="hint" id="nextCpHint">等待启动…</span>
+          </div>
+          <div class="tel-grid">
+            <div class="metric">
+              <div class="k">有效里程</div>
+              <div class="v green" id="mMileage">0.00 / 2.00 km</div>
+            </div>
+            <div class="metric">
+              <div class="k">瞬时速度</div>
+              <div class="v blue" id="mSpeed">0.00 m/s</div>
+            </div>
+            <div class="metric">
+              <div class="k">轨迹耗时 / 点数</div>
+              <div class="v" id="mTime">00:00 · 0/0</div>
+            </div>
+            <div class="metric">
+              <div class="k">打卡进度</div>
+              <div class="v" id="mGreen">0 / 4</div>
+            </div>
+          </div>
+          <div class="progress-row">
+            <div class="cp-pills" id="cpPills">
+              <span class="cp-pill" data-cp="1">经1</span>
+              <span class="cp-pill" data-cp="2">经2</span>
+              <span class="cp-pill" data-cp="3">经3</span>
+              <span class="cp-pill" data-cp="4">终</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" id="progFill"></div></div>
+            <span class="hint pct-val" id="mPct">0.0%</span>
+          </div>
+        </div>
+
+        <div class="card console-card">
+          <div class="card-hd">
+            <span class="card-title">5. WMPF 与回放实时日志终端</span>
+            <div class="btn-row">
+              <button class="btn sm" id="btnCopyLog">复制日志</button>
+              <button class="btn sm" id="btnClearLog">清空</button>
+            </div>
+          </div>
+          <div class="console" id="console"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-mask" id="seedModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-title">
+        <span>随机种子（Seed）原理说明</span>
+        <button class="btn sm" id="btnCloseSeedModal">关闭</button>
+      </div>
+      <div class="modal-body">
+        点击「换新随机种子」时，<b>大体校园路线骨架和 4 个服务端精确打卡点坐标保持不变</b>，程序会用新的随机数种子重新演算本次跑步的微观运动细节，避免每次提交完全雷同的坐标点：
+        <ul>
+          <li><b>速度微波动不同</b>：起步热身、弯道减速、打卡点前后减速与后程节奏的大规律不变，但叠加的平滑速度起伏每次不同，分段配速与总耗时自然会有几秒差异。</li>
+          <li><b>道路横向微漂不同</b>：行进中叠加约 ±0.9 m 的平滑 GPS 横向漂移（模拟真实手机定位误差与跑步摆动）。</li>
+          <li><b>南操多圈自动分道</b>：进入南操绕圈时每圈随机分配不同车道偏置，避免多圈绿线死板重合。</li>
+          <li><b>打卡点 12 m 内自动归零收拢</b>：接近 4 个打卡点 12 m 范围时横向漂移平滑归零，确保精准踩点不漂出范围。</li>
+        </ul>
+      </div>
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button class="btn sm accent" id="btnOkSeedModal">知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-mask" id="keepAliveModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-title">
+        <span>保活刷新说明</span>
+        <button class="btn sm" id="btnCloseKeepAliveModal">关闭</button>
+      </div>
+      <div class="modal-body">
+        微信扫码登录后保存的登录令牌（<code>access_token</code>）与小程序启动票据（<code>launch_buffer</code>）存在有效期。
+        <ul>
+          <li><b>作用</b>：点击「保活刷新」会由本地授权服务向腾讯校验并续期，换取新的启动票据写回本机 <code>data\desktop\remote\account.json</code>，同时更新在线状态。</li>
+          <li><b>何时需要点</b>：平时正常使用无需频繁点击；隔几天未打开、或拉起小程序提示凭据过期时点一下，一般可免去重新扫码。</li>
+          <li><b>若已彻底过期</b>：日志会明确提示重新扫码，在下方重新生成二维码扫一次即可。</li>
+        </ul>
+      </div>
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button class="btn sm accent" id="btnOkKeepAliveModal">知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

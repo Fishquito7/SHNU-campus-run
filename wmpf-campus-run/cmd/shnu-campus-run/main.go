@@ -1,0 +1,584 @@
+// SHNU Campus Run — Single-Process Wails v2 Desktop Application
+// Built on subtracted WMPFWorkbench-go (Apache-2.0):
+//   - Author-native in-process WMPF login (wxapkg-dump), two-hop launch, and CDP bridge
+//   - Zero MCP HTTP / zero hidden wmpf-gui.exe / zero WxapiCapture WeixinJSBridge hooks
+//   - 100% TypeScript frontend & playback engine running in WebView2
+package main
+
+import (
+	"context"
+	"embed"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/wailsapp/wails/v2"
+	"github.com/wailsapp/wails/v2/pkg/options"
+	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/runtime"
+	"wmpfworkbench/internal/app"
+	"wmpfworkbench/internal/bundle"
+	"wmpfworkbench/internal/core"
+	"wmpfworkbench/internal/hostruntime"
+)
+
+//go:embed all:frontend/dist
+var assets embed.FS
+
+const (
+	appTitle           = "SHNUCampusRun"
+	appVersion         = "2.0.0"
+	logSignatureWindow = 20 * time.Second
+)
+
+var (
+	openidPattern      = regexp.MustCompile(`ow[A-Za-z0-9_-]{10,}`)
+	bearerPattern      = regexp.MustCompile(`(?i)bearer\s+[A-Za-z0-9._-]+`)
+	logTimestampPrefix = regexp.MustCompile(`^(?:\d{4}[-/]\d{2}[-/]\d{2}[ T])?\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?\s*`)
+)
+
+type RouteFileEntry struct {
+	Name string `json:"name"`
+	Path string `json:"path"`
+	Size int64  `json:"size"`
+}
+
+type Backend struct {
+	ctx           context.Context
+	svc           *core.Service
+	routesDir     string
+	bundleError   string
+	mu            sync.Mutex
+	logs          []string
+	logSignatures map[string]time.Time
+	qrLastState   string
+	loginState    string
+}
+
+func maskLog(text string) string {
+	text = openidPattern.ReplaceAllStringFunc(text, func(m string) string { return m[:6] + "…" })
+	return bearerPattern.ReplaceAllString(text, "Bearer ***")
+}
+
+func logSignature(msg string) string {
+	return logTimestampPrefix.ReplaceAllString(strings.TrimSpace(msg), "")
+}
+
+func (b *Backend) logf(format string, args ...any) {
+	message := maskLog(fmt.Sprintf(format, args...))
+	sig := logSignature(message)
+	now := time.Now()
+
+	b.mu.Lock()
+	if b.logSignatures == nil {
+		b.logSignatures = map[string]time.Time{}
+	}
+	if last, ok := b.logSignatures[sig]; ok && now.Sub(last) < logSignatureWindow {
+		b.mu.Unlock()
+		return
+	}
+	b.logSignatures[sig] = now
+	if len(b.logSignatures) > 400 {
+		for k, at := range b.logSignatures {
+			if now.Sub(at) > logSignatureWindow {
+				delete(b.logSignatures, k)
+			}
+		}
+	}
+	line := now.Format("15:04:05") + "   " + message
+	b.logs = append(b.logs, line)
+	if len(b.logs) > 400 {
+		b.logs = b.logs[len(b.logs)-400:]
+	}
+	ctx := b.ctx
+	b.mu.Unlock()
+
+	if ctx != nil {
+		runtime.EventsEmit(ctx, "wmpf:log", line)
+	}
+}
+
+func (b *Backend) logErr(op string, err error, hint string) {
+	if err == nil {
+		return
+	}
+	line := op + "失败：" + err.Error()
+	if hint != "" {
+		line += "（" + hint + "）"
+	}
+	b.logf("%s", line)
+}
+
+func (b *Backend) Startup(ctx context.Context) {
+	b.ctx = ctx
+	if b.svc.Paths.DataFallback {
+		b.logf("%s", b.svc.Paths.DataWarning)
+	}
+	if b.bundleError != "" {
+		b.logf("释放内置组件失败：%s", b.bundleError)
+	}
+	b.svc.Account.Logf = b.logf
+	b.logf("运行目录：%s（v%s）", b.svc.Paths.Root, appVersion)
+	go func() {
+		if err := b.svc.LoginEnsure(ctx); err != nil {
+			b.logErr("授权服务自动启动", err, "")
+			return
+		}
+		b.logf("授权服务已就绪（%s）", b.svc.Dump.BaseURL())
+	}()
+}
+
+// --- Bootstrap & Runtime Status ---
+
+func (b *Backend) Bootstrap() map[string]any {
+	desc := b.svc.Paths.Describe()
+	return map[string]any{
+		"version":        appVersion,
+		"root":           b.svc.Paths.Root,
+		"data_dir":       b.svc.Paths.Data,
+		"runtime_dir":    b.svc.Paths.Runtime,
+		"runtime_exists": desc["exe"],
+		"routes_dir":     b.routesDir,
+		"dump_url":       b.svc.Dump.BaseURL(),
+		"dump_reachable": b.svc.Dump.Reachable(b.ctx),
+		"sessions":       b.svc.Sessions(),
+		"logs":           b.Logs(),
+		"bundle_error":   b.bundleError,
+	}
+}
+
+func (b *Backend) RuntimeHealth() map[string]any {
+	desc := b.svc.Paths.Describe()
+	return map[string]any{
+		"runtime_exists": desc["exe"],
+		"dump_url":       b.svc.Dump.BaseURL(),
+		"dump_reachable": b.svc.Dump.Reachable(b.ctx),
+		"sessions":       b.svc.Sessions(),
+	}
+}
+
+func (b *Backend) Sessions() []map[string]any {
+	return b.svc.Sessions()
+}
+
+// --- Account & QR Login (Author-Native In-Process) ---
+
+func (b *Backend) StartLogin() (map[string]any, error) {
+	if err := b.svc.LoginEnsure(b.ctx); err != nil {
+		b.logErr("授权服务启动", err, "")
+		return map[string]any{"healthy": false, "error": err.Error()}, err
+	}
+	b.logf("授权服务已就绪（%s）", b.svc.Dump.BaseURL())
+	return map[string]any{"healthy": true, "url": b.svc.Dump.BaseURL()}, nil
+}
+
+func (b *Backend) LoginStatus() (map[string]any, error) {
+	out, err := b.svc.LoginStatus(b.ctx)
+	if err != nil {
+		b.logErr("读取登录状态", err, "")
+		return out, err
+	}
+	var accounts []map[string]any
+	if list, ok := out["accounts"].([]map[string]any); ok {
+		accounts = list
+	}
+	ids := make([]string, 0, len(accounts))
+	for _, acc := range accounts {
+		nick, _ := acc["nickname"].(string)
+		openid, _ := acc["openid"].(string)
+		if nick != "" {
+			ids = append(ids, nick)
+		} else if openid != "" {
+			ids = append(ids, openid)
+		}
+	}
+	state := strings.Join(ids, ",")
+	if diag, ok := out["diagnostic"].(map[string]any); ok && diag != nil {
+		code, _ := diag["code"].(string)
+		if code == "" {
+			code = "login_error"
+		}
+		state = "diagnostic:" + code
+	}
+	b.mu.Lock()
+	changed := b.loginState != state
+	b.loginState = state
+	b.mu.Unlock()
+	if changed {
+		switch {
+		case strings.HasPrefix(state, "diagnostic:"):
+			if diag, ok := out["diagnostic"].(map[string]any); ok {
+				msg, _ := diag["message"].(string)
+				if msg == "" {
+					msg = "请重新扫码登录"
+				}
+				b.logf("登录状态异常：%s", msg)
+			}
+		case len(accounts) == 0:
+			b.logf("当前暂无已登录微信账号，请在下方扫码登录")
+		default:
+			b.logf("账号列表已加载：共 %d 个（%s）", len(accounts), strings.Join(ids, ", "))
+		}
+	}
+	return out, nil
+}
+
+func (b *Backend) RefreshAccount() (map[string]any, error) {
+	if err := b.svc.Dump.Ensure(b.ctx); err != nil {
+		b.logErr("账号检查", err, "授权服务启动失败")
+		out := core.LoginDiagnosticMap(err)
+		out["ok"] = false
+		return out, nil
+	}
+	if _, err := b.svc.Dump.KeepAlive(b.ctx); err != nil {
+		diag := core.ClassifyLoginError(err)
+		b.logErr("账号保活", err, diag.Message)
+		out := core.LoginDiagnosticMap(err)
+		out["ok"] = false
+		return out, nil
+	}
+	st, err := b.svc.Dump.Status(b.ctx)
+	if err != nil {
+		b.logErr("账号检查", err, "请确认授权服务可用")
+		out := core.LoginDiagnosticMap(err)
+		out["ok"] = false
+		return out, nil
+	}
+	if st.Account == nil {
+		return map[string]any{"ok": false, "status": "no_account", "reason": "请先扫码登录", "relogin_required": true}, nil
+	}
+	checkedAt := b.svc.MarkAccountChecked()
+	b.logf("账号保活刷新完成：%s", st.Account.Status)
+	return map[string]any{
+		"ok":         st.Account.Online,
+		"status":     st.Account.Status,
+		"openid":     st.Account.OpenID,
+		"nickname":   st.Account.NickName,
+		"checked_at": checkedAt,
+	}, nil
+}
+
+func (b *Backend) SelectAccount(openid string) error {
+	openid = strings.TrimSpace(openid)
+	if openid == "" {
+		return fmt.Errorf("openid 不能为空")
+	}
+	if err := b.svc.Dump.SelectAccount(b.ctx, openid); err != nil {
+		b.logErr("切换账号", err, "")
+		return err
+	}
+	if _, err := b.svc.Config.Update(b.ctx, map[string]any{"selected_account": openid}); err != nil {
+		return err
+	}
+	// Close any existing Mini Program session tied to the previous WeChat account.
+	b.svc.CloseAllSessions(b.ctx)
+	b.logf("已切换当前微信账号并关闭旧小程序会话")
+	return nil
+}
+
+func (b *Backend) DeleteAccount(openid string) (map[string]any, error) {
+	openid = strings.TrimSpace(openid)
+	if openid == "" {
+		return map[string]any{"ok": false, "reason": "openid 不能为空"}, nil
+	}
+	if err := b.svc.Dump.DeleteAccount(b.ctx, openid); err != nil {
+		b.logErr("删除账号", err, "")
+		return nil, err
+	}
+	b.svc.CloseAllSessions(b.ctx)
+	b.logf("已删除账号")
+	return map[string]any{"ok": true, "openid": openid}, nil
+}
+
+func (b *Backend) QRCreate() (map[string]any, error) {
+	b.mu.Lock()
+	b.qrLastState = ""
+	b.mu.Unlock()
+	b.logf("正在生成微信登录二维码…")
+	res, err := b.svc.LoginQRCreate(b.ctx)
+	if err != nil {
+		b.logErr("二维码生成", err, "请确认授权服务已启动且网络可用")
+		return nil, err
+	}
+	b.logf("新二维码已生成，请使用手机微信扫码")
+	return res, nil
+}
+
+func (b *Backend) QRPoll(session string) (map[string]any, error) {
+	res, err := b.svc.LoginQRPoll(b.ctx, session)
+	if err != nil {
+		b.mu.Lock()
+		changed := b.qrLastState != "poll_error"
+		b.qrLastState = "poll_error"
+		b.mu.Unlock()
+		if changed {
+			b.logErr("扫码状态轮询", err, "若持续失败请重新生成二维码")
+		}
+		return nil, err
+	}
+	st, _ := res["status"].(string)
+	if st != "" {
+		b.mu.Lock()
+		changed := b.qrLastState != st
+		b.qrLastState = st
+		b.mu.Unlock()
+		if changed {
+			b.logf("扫码状态：%s", st)
+		}
+	}
+	return res, nil
+}
+
+func (b *Backend) QRConfirm(session string) (map[string]any, error) {
+	res, err := b.svc.LoginQRConfirm(b.ctx, session)
+	if err != nil {
+		b.logErr("扫码登录确认", err, "二维码可能已过期")
+		return nil, err
+	}
+	b.svc.CloseAllSessions(b.ctx)
+	b.logf("扫码登录成功，已保存为当前账号")
+	return res, nil
+}
+
+// --- Mini Program Launch & Session Lifecycle ---
+
+func (b *Backend) LaunchMiniProgram(appid string, hide bool) (any, error) {
+	appid = strings.TrimSpace(appid)
+	if appid == "" {
+		appid = "wx793a91cb16d89ad0"
+	}
+	if _, err := b.svc.Config.Update(b.ctx, map[string]any{"hide_miniapp_window": hide}); err != nil {
+		b.logErr("保存窗口设置", err, "")
+		return nil, err
+	}
+	b.logf("正在拉起小程序 %s（干净运行时，无任何启动期 Hook 注入）…", appid)
+	launchCtx, cancel := context.WithTimeout(b.ctx, 120*time.Second)
+	defer cancel()
+	res, err := b.svc.Launch(launchCtx, appid, "", 0, hide)
+	if err != nil {
+		b.logErr("拉起小程序", err, "appid="+appid)
+		return nil, err
+	}
+	if row, ok := res.(map[string]any); ok {
+		b.logf("小程序已就绪：state=%v, active=%v, ws=%v", row["state"], row["active_appid"], row["cdp_websocket"])
+	}
+	return res, nil
+}
+
+func (b *Backend) CloseSession(sessionID string) (any, error) {
+	if strings.TrimSpace(sessionID) == "" {
+		b.svc.CloseAllSessions(b.ctx)
+		b.logf("已关闭全部小程序会话")
+		return map[string]any{"ok": true}, nil
+	}
+	res, err := b.svc.CloseSession(b.ctx, sessionID)
+	if err == nil {
+		b.logf("已关闭小程序会话 %s", sessionID)
+	}
+	return res, err
+}
+
+// --- Safe Route File Operations (strictly confined to routesDir) ---
+
+func (b *Backend) resolveRoutePath(nameOrPath string) (string, error) {
+	clean := strings.TrimSpace(nameOrPath)
+	if clean == "" {
+		return "", fmt.Errorf("路线文件名不能为空")
+	}
+	var candidate string
+	if filepath.IsAbs(clean) {
+		candidate = filepath.Clean(clean)
+	} else {
+		candidate = filepath.Clean(filepath.Join(b.routesDir, clean))
+	}
+	rootClean := filepath.Clean(b.routesDir)
+	rel, err := filepath.Rel(rootClean, candidate)
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) {
+		return "", fmt.Errorf("路线路径超出 routes 目录范围")
+	}
+	return candidate, nil
+}
+
+func (b *Backend) ListRoutes() ([]RouteFileEntry, error) {
+	if err := os.MkdirAll(b.routesDir, 0755); err != nil {
+		return nil, err
+	}
+	entries, err := os.ReadDir(b.routesDir)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]RouteFileEntry, 0, len(entries))
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil {
+			continue
+		}
+		out = append(out, RouteFileEntry{
+			Name: e.Name(),
+			Path: filepath.Join(b.routesDir, e.Name()),
+			Size: info.Size(),
+		})
+	}
+	return out, nil
+}
+
+func (b *Backend) ReadRoute(nameOrPath string) (string, error) {
+	target, err := b.resolveRoutePath(nameOrPath)
+	if err != nil {
+		return "", err
+	}
+	raw, err := os.ReadFile(target)
+	if err != nil {
+		return "", fmt.Errorf("读取路线失败: %w", err)
+	}
+	return string(raw), nil
+}
+
+func (b *Backend) SaveRoute(name, content string) error {
+	if err := os.MkdirAll(b.routesDir, 0755); err != nil {
+		return err
+	}
+	target, err := b.resolveRoutePath(name)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(target, []byte(content), 0644)
+}
+
+func (b *Backend) OpenRoutesFolder() error {
+	if err := os.MkdirAll(b.routesDir, 0755); err != nil {
+		return err
+	}
+	return exec.Command("explorer.exe", b.routesDir).Start()
+}
+
+// --- Logs ---
+
+func (b *Backend) Logs() []string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	out := make([]string, len(b.logs))
+	copy(out, b.logs)
+	return out
+}
+
+func (b *Backend) ClearLogs() []string {
+	b.mu.Lock()
+	b.logs = nil
+	b.logSignatures = map[string]time.Time{}
+	b.mu.Unlock()
+	return []string{}
+}
+
+func resolveAppRoot() string {
+	if env := strings.TrimSpace(os.Getenv("SHNU_ROOT")); env != "" {
+		return env
+	}
+	if env := strings.TrimSpace(os.Getenv("WMPF_HOME")); env != "" {
+		return env
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	exeDir := filepath.Dir(exe)
+	// In standalone packaged distribution, runtime\5.10.7300.414 sits directly beside the exe.
+	if st, err := os.Stat(filepath.Join(exeDir, "runtime", "5.10.7300.414")); err == nil && st.IsDir() {
+		return exeDir
+	}
+	// Dev fallback: if running inside the repo tree, point runtime to wmpf-workbench\runtime\5.10.7300.414.
+	cur := exeDir
+	for i := 0; i < 6; i++ {
+		rt := filepath.Join(cur, "wmpf-workbench", "runtime", "5.10.7300.414")
+		if st, err := os.Stat(rt); err == nil && st.IsDir() {
+			if os.Getenv("WMPF_RUNTIME_DIR") == "" {
+				_ = os.Setenv("WMPF_RUNTIME_DIR", rt)
+			}
+			return exeDir
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			break
+		}
+		cur = parent
+	}
+	return exeDir
+}
+
+func main() {
+	root := resolveAppRoot()
+	p, err := app.Resolve(root)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "初始化运行目录失败:", err)
+		os.Exit(1)
+	}
+	bundleErr := ""
+	if helpers, err := bundle.Ensure(p.Data); err != nil {
+		bundleErr = err.Error()
+		fmt.Fprintln(os.Stderr, "释放内置组件失败:", err)
+	} else {
+		bundle.Apply(helpers)
+	}
+
+	svc := core.New(p)
+	defer svc.Close()
+
+	routesDir := filepath.Join(p.Root, "routes")
+	if _, err := os.Stat(routesDir); os.IsNotExist(err) {
+		// Dev fallback: reuse repo-level routes/ if running from build directory.
+		cur := p.Root
+		for i := 0; i < 5; i++ {
+			cand := filepath.Join(cur, "routes")
+			if st, serr := os.Stat(cand); serr == nil && st.IsDir() {
+				routesDir = cand
+				break
+			}
+			parent := filepath.Dir(cur)
+			if parent == cur {
+				break
+			}
+			cur = parent
+		}
+	}
+
+	backend := &Backend{
+		svc:         svc,
+		routesDir:   routesDir,
+		bundleError: bundleErr,
+	}
+	if rt, ok := svc.Runtime.(*hostruntime.Manager); ok {
+		rt.Logf = backend.logf
+	}
+
+	err = wails.Run(&options.App{
+		Title:     appTitle,
+		Width:     1020,
+		Height:    700,
+		MinWidth:  860,
+		MinHeight: 580,
+		AssetServer: &assetserver.Options{
+			Assets: assets,
+		},
+		OnStartup: backend.Startup,
+		Bind:      []any{backend},
+		OnDomReady: func(ctx context.Context) {
+			exe, _ := os.Executable()
+			go func() {
+				time.Sleep(200 * time.Millisecond)
+				applyWindowIcon(appTitle, exe)
+			}()
+		},
+	})
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "启动桌面窗口失败:", err)
+		os.Exit(1)
+	}
+}
