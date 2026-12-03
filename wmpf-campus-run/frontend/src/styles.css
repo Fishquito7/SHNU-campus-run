@@ -433,14 +433,6 @@ select {
   gap: 8px;
   word-break: break-all;
 }
-.log-line.ticker-live {
-  margin-top: 4px;
-  padding-top: 4px;
-  border-top: 1px dashed rgba(56, 189, 248, 0.28);
-}
-.log-line.ticker-live .log-msg {
-  color: #7dd3fc;
-}
 .log-t { color: #475569; flex-shrink: 0; }
 .log-src { color: #64748b; flex-shrink: 0; min-width: 56px; }
 .log-msg { color: #cbd5e1; }

@@ -38,12 +38,12 @@ let qrGen = 0;
 let qrTimer: ReturnType<typeof setInterval> | null = null;
 let allLogs: LogEntry[] = [];
 let pollBusy = false;
-let liveTickerEl: HTMLDivElement | null = null;
 let launchActionBusy = false;
 let lastTelemetry: RunnerTelemetry | null = null;
 let lastDumpReachable = false;
 let startupInitActive = true;
 const ONE_CLICK_LABEL = '🚀 一键拉起小程序并等待登录后开跑';
+const MAX_CONSOLE_LINES = 1000;
 
 function syncActionButtons(): void {
   const launching = launchActionBusy || Boolean(lastTelemetry?.launching);
@@ -60,49 +60,20 @@ function syncActionButtons(): void {
 function appendLog(entry: LogEntry): void {
   if (!entry || !entry.message) return;
   allLogs.push(entry);
-  if (allLogs.length > 500) allLogs = allLogs.slice(-500);
+  if (allLogs.length > MAX_CONSOLE_LINES) allLogs = allLogs.slice(-MAX_CONSOLE_LINES);
   const box = byId<HTMLDivElement>('console');
+  const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight <= 28;
   const div = document.createElement('div');
   div.className = 'log-line ' + (entry.level || 'info');
   div.innerHTML =
     `<span class="log-t">${escapeHtml(entry.time || '--:--:--')}</span>` +
     `<span class="log-src">[${escapeHtml(entry.source || 'app')}]</span>` +
     `<span class="log-msg">${escapeHtml(entry.message)}</span>`;
-  if (liveTickerEl && liveTickerEl.parentNode === box) {
-    box.insertBefore(div, liveTickerEl);
-  } else {
-    box.appendChild(div);
+  box.appendChild(div);
+  while (box.children.length > MAX_CONSOLE_LINES) box.removeChild(box.firstChild!);
+  if (nearBottom) {
+    box.scrollTop = box.scrollHeight;
   }
-  while (box.children.length > 501) box.removeChild(box.firstChild!);
-  box.scrollTop = box.scrollHeight;
-}
-
-function updateLiveTickerInConsole(text: string): void {
-  const box = byId<HTMLDivElement>('console');
-  const trimmed = (text || '').trim();
-  if (!trimmed) {
-    if (liveTickerEl && liveTickerEl.parentNode === box) {
-      box.removeChild(liveTickerEl);
-    }
-    liveTickerEl = null;
-    return;
-  }
-  if (!liveTickerEl) {
-    liveTickerEl = document.createElement('div');
-    liveTickerEl.className = 'log-line ticker-live';
-  }
-  const now = new Date();
-  const t = [now.getHours(), now.getMinutes(), now.getSeconds()]
-    .map((n) => String(n).padStart(2, '0'))
-    .join(':');
-  liveTickerEl.innerHTML =
-    `<span class="log-t">${t}</span>` +
-    `<span class="log-src">[live]</span>` +
-    `<span class="log-msg">${escapeHtml(trimmed)}</span>`;
-  if (liveTickerEl.parentNode !== box) {
-    box.appendChild(liveTickerEl);
-  }
-  box.scrollTop = box.scrollHeight;
 }
 
 function renderTelemetry(tel: RunnerTelemetry): void {
@@ -130,11 +101,6 @@ function renderTelemetry(tel: RunnerTelemetry): void {
   if (tel.nextCpStatus) {
     byId('nextCpHint').textContent = tel.nextCpStatus;
   }
-  if ((tel.running || tel.launching) && tel.rawTicker) {
-    updateLiveTickerInConsole(tel.rawTicker);
-  } else if (!tel.running && !tel.launching) {
-    updateLiveTickerInConsole('');
-  }
   syncActionButtons();
 }
 
@@ -154,17 +120,11 @@ function renderHealth(h: RuntimeHealthResp): void {
     startupInitActive = true;
     pDump.className = 'pill busy';
     pDump.innerHTML = `<span class="dot"></span>${escapeHtml(h.bundle_status || '释放组件中…')}`;
-    if (!lastTelemetry?.running && !lastTelemetry?.launching) {
-      updateLiveTickerInConsole(`[INIT] ${h.bundle_status || '正在释放内置运行组件'}，首次启动约需 3~5 秒，请稍候…`);
-    }
     const accBox = byId('accList');
     if (!accBox.querySelector('.acc-item')) {
       accBox.innerHTML = `<div class="hint">${escapeHtml(h.bundle_status || '正在释放内置运行组件…')}</div>`;
     }
   } else if (h.dump_reachable) {
-    if (startupInitActive && !lastTelemetry?.running && !lastTelemetry?.launching) {
-      updateLiveTickerInConsole('');
-    }
     startupInitActive = false;
     pDump.className = 'pill up';
     pDump.innerHTML = `<span class="dot"></span>授权服务`;
@@ -172,9 +132,6 @@ function renderHealth(h: RuntimeHealthResp): void {
     startupInitActive = true;
     pDump.className = 'pill busy';
     pDump.innerHTML = `<span class="dot"></span>启动授权服务…`;
-    if (!lastTelemetry?.running && !lastTelemetry?.launching) {
-      updateLiveTickerInConsole('[INIT] 内置组件已就绪，正在启动本地微信授权服务…');
-    }
     const accBox = byId('accList');
     if (!accBox.querySelector('.acc-item')) {
       accBox.innerHTML = '<div class="hint">正在启动本地授权服务…</div>';
@@ -529,7 +486,6 @@ function wireEvents(): void {
 
   byId('btnClearLog').addEventListener('click', () => {
     allLogs = [];
-    liveTickerEl = null;
     byId('console').innerHTML = '';
     controller.clearLogs();
   });

@@ -68,7 +68,7 @@ SHNU-campus-run/
 
 ### 方式一：运行桌面助手（Windows x64）
 
-1. 前往本仓库 [Releases](https://github.com/Fishquito7/SHNU-campus-run/releases) 下载 `SHNU-CampusRun-win-x64.zip`，完整解压到**纯英文、无特殊符号**的本地目录（例如 `D:\SHNU-CampusRun`，避免压缩包内直接双击或 OneDrive 同步目录）。
+1. 前往本仓库 [Releases](https://github.com/Fishquito7/SHNU-campus-run/releases) 下载最新 `SHNU-CampusRun-v<版本>-win-x64.zip`，完整解压到**纯英文、无特殊符号**的本地目录（例如 `D:\SHNU-CampusRun`，避免压缩包内直接双击或 OneDrive 同步目录）。
    > **提示**：Release 压缩包仅包含桌面助手与默认奉贤 2 km 路线，**不包含**网页路线编辑器（`route-editor/`）及 GPX 预设；如需可视化编辑路线，请直接在本仓库获取 `route-editor/`。
 2. 双击运行 `SHNU-CampusRun.exe`，等待顶部 **「运行库」** 与 **「授权服务」** 状态灯变绿。
 3. 在左侧 **「微信扫码登录」** 点击 **「生成二维码」**，手机微信扫码并在手机端确认授权。
@@ -113,7 +113,7 @@ powershell -ExecutionPolicy Bypass -File wmpf-campus-run\package-dist.ps1 `
   -RuntimeDir "D:\path\to\WmpfRuntime\5.10.7300.414"
 ```
 
-构建产物将输出到 `dist\SHNU-CampusRun\` 与 `dist\SHNU-CampusRun-win-x64.zip`。
+构建产物将输出到 `dist\SHNU-CampusRun\` 与 `dist\SHNU-CampusRun-v<版本>-win-x64.zip`。
 
 ## 预设轨迹参数（Seed: `20261201`）
 

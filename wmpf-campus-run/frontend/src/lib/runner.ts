@@ -176,7 +176,7 @@ export class CampusRunController {
     this.logSeq += 1;
     const entry: LogEntry = { seq: this.logSeq, time, level, source: 'wmpf', message: msg };
     this.logs.push(entry);
-    if (this.logs.length > 500) this.logs = this.logs.slice(-500);
+    if (this.logs.length > 1000) this.logs = this.logs.slice(-1000);
     this.cb.onLog?.(entry);
   }
 
@@ -192,7 +192,7 @@ export class CampusRunController {
       message: msg,
     };
     this.logs.push(entry);
-    if (this.logs.length > 500) this.logs = this.logs.slice(-500);
+    if (this.logs.length > 1000) this.logs = this.logs.slice(-1000);
     this.cb.onLog?.(entry);
   }
 
@@ -882,6 +882,7 @@ export class CampusRunController {
           nextCpStatus: cpStatus,
           rawTicker: ticker,
         });
+        this.appendLog('info', 'runner', ticker);
 
         if (nextCp && nextDist <= DEFAULT_CP_RADIUS_M) {
           let nextStepDist = Number.POSITIVE_INFINITY;

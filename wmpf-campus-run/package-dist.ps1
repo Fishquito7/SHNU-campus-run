@@ -13,7 +13,10 @@ $AppDir   = $PSScriptRoot
 $FeDir    = Join-Path $AppDir 'frontend'
 $DistRoot = Join-Path $RepoRoot 'dist'
 $StageDir = Join-Path $DistRoot 'SHNU-CampusRun'
-$ZipPath  = Join-Path $DistRoot 'SHNU-CampusRun-win-x64.zip'
+$MainGo   = Get-Content -Raw -Encoding UTF8 (Join-Path $AppDir 'cmd\shnu-campus-run\main.go')
+$AppVersion = if ($MainGo -match 'appVersion\s*=\s*"([^"]+)"') { $Matches[1] } else { 'dev' }
+$ZipName  = "SHNU-CampusRun-v$AppVersion-win-x64.zip"
+$ZipPath  = Join-Path $DistRoot $ZipName
 $BinDir   = Join-Path $AppDir 'internal\bundle\bin'
 $BuildDir = Join-Path $AppDir 'build'
 
@@ -139,7 +142,7 @@ if ($routeFiles.Count -ne 1 -or $routeFiles[0].Name -ne 'shnu_fengxian_2km_gcj02
 }
 Write-Output 'Privacy & integrity audit PASSED (0 personal files, 0 unused helpers, 1 default route JSON, complete WMPF runtime).'
 
-Write-Output '5/5 Compressing dist\SHNU-CampusRun-win-x64.zip...'
+Write-Output "5/5 Compressing dist\$ZipName..."
 if (Test-Path $ZipPath) { Remove-Item -Force $ZipPath }
 Push-Location $DistRoot
 try {
