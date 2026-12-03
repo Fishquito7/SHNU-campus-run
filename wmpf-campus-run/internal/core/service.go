@@ -75,8 +75,11 @@ type Service struct {
 	DumpWorkspace string
 	Listing       func(context.Context, string) (launch.Listing, error)
 	BridgeAppID   string
+	Logf          func(string, ...any)
 
 	twoHop           map[string]twoHopSession
+	manualClosed     map[string]bool
+	launching        bool
 	mu               sync.Mutex
 	lastQRIdentity   map[string]any
 	lastAccountCheck time.Time
@@ -147,6 +150,28 @@ func New(p app.Paths) *Service {
 		Listing:       launchClient.ClassifyApp,
 		BridgeAppID:   bridgeAppID,
 		twoHop:        map[string]twoHopSession{},
+		manualClosed:  map[string]bool{},
+	}
+}
+
+func (s *Service) logf(format string, args ...any) {
+	if s != nil && s.Logf != nil {
+		s.Logf(format, args...)
+	}
+}
+
+// ApplyHelperPaths updates hostruntime helper paths after asynchronous bundle extraction.
+func (s *Service) ApplyHelperPaths(paths map[string]string) {
+	if s == nil || len(paths) == 0 {
+		return
+	}
+	if rt, ok := s.Runtime.(*hostruntime.Manager); ok {
+		if v := paths["wmpf-observer.exe"]; v != "" {
+			rt.Worker = v
+		}
+		if v := paths["wmpfhost_integrated.exe"]; v != "" {
+			rt.Host = v
+		}
 	}
 }
 
@@ -602,9 +627,17 @@ func (s *Service) directJump(ctx context.Context, target string) error {
 	return nil
 }
 
+func (s *Service) isManuallyClosed(sessionID string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.manualClosed[sessionID]
+}
+
 func (s *Service) waitBridgeReady(ctx context.Context, sessionID string) (any, error) {
 	waitCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
+	started := time.Now()
+	lastReport := started
 	ticker := time.NewTicker(250 * time.Millisecond)
 	defer ticker.Stop()
 	for {
@@ -620,11 +653,41 @@ func (s *Service) waitBridgeReady(ctx context.Context, sessionID string) (any, e
 				return row, nil
 			}
 			if state == "error" || state == "closed" {
-				reason, _ := row["error"].(string)
-				if reason == "" {
-					reason = "runtime exited before bridge ready"
+				if s.isManuallyClosed(sessionID) {
+					return row, errors.New("启动已中止（会话被主动关闭）")
 				}
-				return row, errors.New(reason)
+				rf, _ := row["ready_failure"].(string)
+				detail, _ := row["error"].(string)
+				if rf != "" {
+					if detail == "" {
+						detail = rf
+					}
+					return row, &hostruntime.ReadyFailure{Reason: rf, Detail: detail}
+				}
+				if detail != "" {
+					return row, errors.New(detail)
+				}
+				return row, errors.New("运行库在调试桥就绪前异常退出（无错误码）")
+			}
+			if time.Since(lastReport) >= 4*time.Second {
+				lastReport = time.Now()
+				sec := int(time.Since(started).Seconds())
+				workerStarted, _ := row["worker_started"].(bool)
+				hostConnected, _ := row["host_connected"].(bool)
+				loginOK, _ := row["login_ok"].(bool)
+				cdpOK, _ := row["cdp_ok"].(bool)
+				switch {
+				case !workerStarted:
+					s.logf("正在启动 WMPF 观测器与宿主进程（已耗时 %ds）…", sec)
+				case !hostConnected:
+					s.logf("正在拉起小程序运行库进程（已耗时 %ds）…", sec)
+				case !loginOK:
+					s.logf("运行库已连接，正在初始化微信登录态（已耗时 %ds，首次约需 15~30 秒）…", sec)
+				case !setup && !cdpOK:
+					s.logf("微信登录态已就绪，正在等待跳板小程序与调试桥上线（已耗时 %ds）…", sec)
+				default:
+					s.logf("调试桥已连接，正在等待跳板页面初始化完成（已耗时 %ds）…", sec)
+				}
 			}
 		}
 		select {
@@ -638,6 +701,8 @@ func (s *Service) waitBridgeReady(ctx context.Context, sessionID string) (any, e
 func (s *Service) waitTargetActive(ctx context.Context, sessionID, target string) error {
 	waitCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
+	started := time.Now()
+	lastReport := started
 	ticker := time.NewTicker(250 * time.Millisecond)
 	defer ticker.Stop()
 	for {
@@ -649,6 +714,22 @@ func (s *Service) waitTargetActive(ctx context.Context, sessionID, target string
 			active, _ := row["active_appid"].(string)
 			if active == target {
 				return nil
+			}
+			state, _ := row["state"].(string)
+			if state == "error" || state == "closed" {
+				if s.isManuallyClosed(sessionID) {
+					return errors.New("二跳已中止（会话被主动关闭）")
+				}
+				detail, _ := row["error"].(string)
+				if detail == "" {
+					detail = "目标小程序激活前运行库已退出"
+				}
+				return errors.New(detail)
+			}
+			if time.Since(lastReport) >= 4*time.Second {
+				lastReport = time.Now()
+				sec := int(time.Since(started).Seconds())
+				s.logf("正在等待目标小程序 %s 窗口激活（已耗时 %ds）…", target, sec)
 			}
 		}
 		select {
@@ -770,6 +851,20 @@ func (s *Service) Launch(ctx context.Context, target, entryPath string, seconds 
 		return nil, errors.New("WMPF 运行时管理器未初始化")
 	}
 
+	s.mu.Lock()
+	if s.launching {
+		s.mu.Unlock()
+		return nil, errors.New("小程序正在启动中，请等待当前拉起完成（首次约需 15~30 秒）")
+	}
+	s.launching = true
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		s.launching = false
+		s.mu.Unlock()
+	}()
+
+	s.logf("正在校验小程序信息并准备启动票据…")
 	listing, twoHop, listErr := s.launchListing(ctx, target)
 	if listErr != nil || listing.State == "invalid" {
 		if listErr != nil {
@@ -811,6 +906,7 @@ func (s *Service) Launch(ctx context.Context, target, entryPath string, seconds 
 		return ""
 	}
 	completeTwoHop := func(sid string) (any, error) {
+		s.logf("跳板调试桥已就绪，正在二跳切换至目标小程序 %s…", target)
 		if _, err := s.connect(ctx, s.sessionWebsocket(sid)); err != nil {
 			return annotateLaunch(s.freshSessionRow(sid), target, hop), err
 		}
@@ -824,6 +920,11 @@ func (s *Service) Launch(ctx context.Context, target, entryPath string, seconds 
 		return annotateLaunch(s.freshSessionRow(sid), target, hop), nil
 	}
 
+	if twoHop {
+		s.logf("正在以二跳模式拉起运行库（跳板 %s → 目标 %s，首次冷启动约需 15~30 秒，请耐心等待）…", launchAppID, target)
+	} else {
+		s.logf("正在拉起运行库与小程序 %s…", target)
+	}
 	result, err := launchOnce()
 	if err != nil {
 		return result, err
@@ -871,6 +972,7 @@ func (s *Service) Launch(ctx context.Context, target, entryPath string, seconds 
 		return ready, err
 	}
 
+	s.logf("首次冷启动遇到可恢复异常（%s），正在自动重试一次…", reason)
 	_, _ = s.CloseSession(ctx, sid)
 	result, err = launchOnce()
 	if err != nil {
@@ -912,6 +1014,10 @@ func (s *Service) CloseSession(ctx context.Context, sid string) (any, error) {
 	clearNativeJumpHookForSession(sid)
 
 	s.mu.Lock()
+	if s.manualClosed == nil {
+		s.manualClosed = map[string]bool{}
+	}
+	s.manualClosed[sid] = true
 	var closingConn *cdp.Session
 	if closingWS != "" && s.cdpPool != nil {
 		closingConn = s.cdpPool[closingWS]

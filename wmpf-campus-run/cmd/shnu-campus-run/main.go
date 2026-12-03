@@ -33,7 +33,7 @@ var assets embed.FS
 
 const (
 	appTitle           = "SHNUCampusRun"
-	appVersion         = "2.0.1"
+	appVersion         = "2.0.2"
 	logSignatureWindow = 20 * time.Second
 )
 
@@ -53,6 +53,9 @@ type Backend struct {
 	ctx           context.Context
 	svc           *core.Service
 	routesDir     string
+	bundleDone    chan struct{}
+	bundleReady   bool
+	bundleStatus  string
 	bundleError   string
 	mu            sync.Mutex
 	logs          []string
@@ -70,7 +73,7 @@ func logSignature(msg string) string {
 	return logTimestampPrefix.ReplaceAllString(strings.TrimSpace(msg), "")
 }
 
-func (b *Backend) logf(format string, args ...any) {
+func (b *Backend) emitLog(dedup bool, format string, args ...any) {
 	message := maskLog(fmt.Sprintf(format, args...))
 	sig := logSignature(message)
 	now := time.Now()
@@ -79,15 +82,17 @@ func (b *Backend) logf(format string, args ...any) {
 	if b.logSignatures == nil {
 		b.logSignatures = map[string]time.Time{}
 	}
-	if last, ok := b.logSignatures[sig]; ok && now.Sub(last) < logSignatureWindow {
-		b.mu.Unlock()
-		return
-	}
-	b.logSignatures[sig] = now
-	if len(b.logSignatures) > 400 {
-		for k, at := range b.logSignatures {
-			if now.Sub(at) > logSignatureWindow {
-				delete(b.logSignatures, k)
+	if dedup {
+		if last, ok := b.logSignatures[sig]; ok && now.Sub(last) < logSignatureWindow {
+			b.mu.Unlock()
+			return
+		}
+		b.logSignatures[sig] = now
+		if len(b.logSignatures) > 400 {
+			for k, at := range b.logSignatures {
+				if now.Sub(at) > logSignatureWindow {
+					delete(b.logSignatures, k)
+				}
 			}
 		}
 	}
@@ -104,6 +109,14 @@ func (b *Backend) logf(format string, args ...any) {
 	}
 }
 
+func (b *Backend) logf(format string, args ...any) {
+	b.emitLog(true, format, args...)
+}
+
+func (b *Backend) logfAlways(format string, args ...any) {
+	b.emitLog(false, format, args...)
+}
+
 func (b *Backend) logErr(op string, err error, hint string) {
 	if err == nil {
 		return
@@ -112,25 +125,85 @@ func (b *Backend) logErr(op string, err error, hint string) {
 	if hint != "" {
 		line += "（" + hint + "）"
 	}
-	b.logf("%s", line)
+	b.logfAlways("%s", line)
+}
+
+func (b *Backend) setBundleState(ready bool, status, errMsg string) {
+	b.mu.Lock()
+	b.bundleReady = ready
+	b.bundleStatus = status
+	if errMsg != "" {
+		b.bundleError = errMsg
+	}
+	b.mu.Unlock()
+}
+
+func (b *Backend) bundleState() (ready bool, status, errMsg string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.bundleReady, b.bundleStatus, b.bundleError
+}
+
+func (b *Backend) waitBundleReady(ctx context.Context) error {
+	if b.bundleDone == nil {
+		return nil
+	}
+	select {
+	case <-b.bundleDone:
+		_, _, errMsg := b.bundleState()
+		if errMsg != "" {
+			return fmt.Errorf("内置运行组件未就绪：%s", errMsg)
+		}
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 func (b *Backend) Startup(ctx context.Context) {
 	b.ctx = ctx
 	if b.svc.Paths.DataFallback {
-		b.logf("%s", b.svc.Paths.DataWarning)
+		b.logfAlways("%s", b.svc.Paths.DataWarning)
 	}
-	if b.bundleError != "" {
-		b.logf("释放内置组件失败：%s", b.bundleError)
-	}
-	b.svc.Account.Logf = b.logf
-	b.logf("运行目录：%s（v%s）", b.svc.Paths.Root, appVersion)
+	b.svc.Account.Logf = b.logfAlways
+	b.svc.Logf = b.logfAlways
+	b.logfAlways("运行目录：%s（v%s）", b.svc.Paths.Root, appVersion)
 	go func() {
+		defer close(b.bundleDone)
+		b.setBundleState(false, "正在检查内置组件…", "")
+		b.logfAlways("正在检查内置运行组件…")
+		extractedAny := false
+		helpers, err := bundle.EnsureWithProgress(b.svc.Paths.Data, func(ev bundle.ProgressEvent) {
+			if ev.Cached {
+				return
+			}
+			extractedAny = true
+			mb := float64(ev.Bytes) / (1024 * 1024)
+			status := fmt.Sprintf("释放组件 (%d/%d)", ev.Index, ev.Total)
+			b.setBundleState(false, status, "")
+			b.logfAlways("正在释放内置组件 (%d/%d): %s (%.1f MB)…", ev.Index, ev.Total, ev.Name, mb)
+		})
+		if err != nil {
+			b.setBundleState(false, "组件释放失败", err.Error())
+			b.logfAlways("释放内置组件失败：%s", err.Error())
+			return
+		}
+		bundle.Apply(helpers)
+		b.svc.ApplyHelperPaths(helpers)
+		if extractedAny {
+			b.logfAlways("内置运行组件已释放完成，正在启动本地授权服务…")
+		} else if len(helpers) > 0 {
+			b.logfAlways("内置运行组件已就绪（复用缓存），正在启动本地授权服务…")
+		} else {
+			b.logfAlways("正在启动本地授权服务…")
+		}
+		b.setBundleState(true, "已就绪", "")
+
 		if err := b.svc.LoginEnsure(ctx); err != nil {
 			b.logErr("授权服务自动启动", err, "")
 			return
 		}
-		b.logf("授权服务已就绪（%s）", b.svc.Dump.BaseURL())
+		b.logfAlways("授权服务已就绪（%s）", b.svc.Dump.BaseURL())
 	}()
 }
 
@@ -138,6 +211,7 @@ func (b *Backend) Startup(ctx context.Context) {
 
 func (b *Backend) Bootstrap() map[string]any {
 	desc := b.svc.Paths.Describe()
+	ready, status, bundleErr := b.bundleState()
 	return map[string]any{
 		"version":        appVersion,
 		"root":           b.svc.Paths.Root,
@@ -149,17 +223,22 @@ func (b *Backend) Bootstrap() map[string]any {
 		"dump_reachable": b.svc.Dump.Reachable(b.ctx),
 		"sessions":       b.svc.Sessions(),
 		"logs":           b.Logs(),
-		"bundle_error":   b.bundleError,
+		"bundle_ready":   ready,
+		"bundle_status":  status,
+		"bundle_error":   bundleErr,
 	}
 }
 
 func (b *Backend) RuntimeHealth() map[string]any {
 	desc := b.svc.Paths.Describe()
+	ready, status, _ := b.bundleState()
 	return map[string]any{
 		"runtime_exists": desc["exe"],
 		"dump_url":       b.svc.Dump.BaseURL(),
 		"dump_reachable": b.svc.Dump.Reachable(b.ctx),
 		"sessions":       b.svc.Sessions(),
+		"bundle_ready":   ready,
+		"bundle_status":  status,
 	}
 }
 
@@ -170,11 +249,15 @@ func (b *Backend) Sessions() []map[string]any {
 // --- Account & QR Login (Author-Native In-Process) ---
 
 func (b *Backend) StartLogin() (map[string]any, error) {
+	if err := b.waitBundleReady(b.ctx); err != nil {
+		b.logErr("授权服务启动", err, "")
+		return map[string]any{"healthy": false, "error": err.Error()}, err
+	}
 	if err := b.svc.LoginEnsure(b.ctx); err != nil {
 		b.logErr("授权服务启动", err, "")
 		return map[string]any{"healthy": false, "error": err.Error()}, err
 	}
-	b.logf("授权服务已就绪（%s）", b.svc.Dump.BaseURL())
+	b.logfAlways("授权服务已就绪（%s）", b.svc.Dump.BaseURL())
 	return map[string]any{"healthy": true, "url": b.svc.Dump.BaseURL()}, nil
 }
 
@@ -297,16 +380,20 @@ func (b *Backend) DeleteAccount(openid string) (map[string]any, error) {
 }
 
 func (b *Backend) QRCreate() (map[string]any, error) {
+	if err := b.waitBundleReady(b.ctx); err != nil {
+		b.logErr("二维码生成", err, "")
+		return nil, err
+	}
 	b.mu.Lock()
 	b.qrLastState = ""
 	b.mu.Unlock()
-	b.logf("正在生成微信登录二维码…")
+	b.logfAlways("正在生成微信登录二维码…")
 	res, err := b.svc.LoginQRCreate(b.ctx)
 	if err != nil {
 		b.logErr("二维码生成", err, "请确认授权服务已启动且网络可用")
 		return nil, err
 	}
-	b.logf("新二维码已生成，请使用手机微信扫码")
+	b.logfAlways("新二维码已生成，请使用手机微信扫码")
 	return res, nil
 }
 
@@ -349,6 +436,10 @@ func (b *Backend) QRConfirm(session string) (map[string]any, error) {
 // --- Mini Program Launch & Session Lifecycle ---
 
 func (b *Backend) LaunchMiniProgram(appid string, hide bool) (any, error) {
+	if err := b.waitBundleReady(b.ctx); err != nil {
+		b.logErr("拉起小程序", err, "")
+		return nil, err
+	}
 	appid = strings.TrimSpace(appid)
 	if appid == "" {
 		appid = "wx793a91cb16d89ad0"
@@ -357,7 +448,7 @@ func (b *Backend) LaunchMiniProgram(appid string, hide bool) (any, error) {
 		b.logErr("保存窗口设置", err, "")
 		return nil, err
 	}
-	b.logf("正在拉起小程序 %s（干净运行时，无任何启动期 Hook 注入）…", appid)
+	b.logfAlways("正在拉起小程序 %s（干净运行时，无任何启动期 Hook 注入）…", appid)
 	launchCtx, cancel := context.WithTimeout(b.ctx, 120*time.Second)
 	defer cancel()
 	res, err := b.svc.Launch(launchCtx, appid, "", 0, hide)
@@ -366,7 +457,7 @@ func (b *Backend) LaunchMiniProgram(appid string, hide bool) (any, error) {
 		return nil, err
 	}
 	if row, ok := res.(map[string]any); ok {
-		b.logf("小程序已就绪：state=%v, active=%v, ws=%v", row["state"], row["active_appid"], row["cdp_websocket"])
+		b.logfAlways("小程序已就绪：state=%v, active=%v, ws=%v", row["state"], row["active_appid"], row["cdp_websocket"])
 	}
 	return res, nil
 }
@@ -374,12 +465,12 @@ func (b *Backend) LaunchMiniProgram(appid string, hide bool) (any, error) {
 func (b *Backend) CloseSession(sessionID string) (any, error) {
 	if strings.TrimSpace(sessionID) == "" {
 		b.svc.CloseAllSessions(b.ctx)
-		b.logf("已关闭全部小程序会话")
+		b.logfAlways("已关闭全部小程序会话")
 		return map[string]any{"ok": true}, nil
 	}
 	res, err := b.svc.CloseSession(b.ctx, sessionID)
 	if err == nil {
-		b.logf("已关闭小程序会话 %s", sessionID)
+		b.logfAlways("已关闭小程序会话 %s", sessionID)
 	}
 	return res, err
 }
@@ -521,14 +612,6 @@ func main() {
 		fmt.Fprintln(os.Stderr, "初始化运行目录失败:", err)
 		os.Exit(1)
 	}
-	bundleErr := ""
-	if helpers, err := bundle.Ensure(p.Data); err != nil {
-		bundleErr = err.Error()
-		fmt.Fprintln(os.Stderr, "释放内置组件失败:", err)
-	} else {
-		bundle.Apply(helpers)
-	}
-
 	svc := core.New(p)
 	defer svc.Close()
 
@@ -551,12 +634,13 @@ func main() {
 	}
 
 	backend := &Backend{
-		svc:         svc,
-		routesDir:   routesDir,
-		bundleError: bundleErr,
+		svc:          svc,
+		routesDir:    routesDir,
+		bundleDone:   make(chan struct{}),
+		bundleStatus: "正在检查内置组件…",
 	}
 	if rt, ok := svc.Runtime.(*hostruntime.Manager); ok {
-		rt.Logf = backend.logf
+		rt.Logf = backend.logfAlways
 	}
 
 	webviewDataDir := filepath.Join(p.Data, "webview2")

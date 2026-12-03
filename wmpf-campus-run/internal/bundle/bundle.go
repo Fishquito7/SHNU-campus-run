@@ -19,10 +19,25 @@ import (
 //go:embed bin/*
 var files embed.FS
 
+// ProgressEvent describes one embedded native helper being checked or extracted.
+type ProgressEvent struct {
+	Index  int
+	Total  int
+	Name   string
+	Bytes  int64
+	Cached bool
+}
+
 // Ensure writes embedded helpers under <data>/bin/versions/<version> and
 // returns their paths. Versioned paths mean a running sidecar is never
 // overwritten in place; the next launch simply uses the new directory.
 func Ensure(dataDir string) (map[string]string, error) {
+	return EnsureWithProgress(dataDir, nil)
+}
+
+// EnsureWithProgress is like Ensure, invoking onProgress before each helper is
+// extracted (or immediately when already cached on disk).
+func EnsureWithProgress(dataDir string, onProgress func(ProgressEvent)) (map[string]string, error) {
 	entries, err := files.ReadDir("bin")
 	if err != nil {
 		return nil, err
@@ -39,10 +54,10 @@ func Ensure(dataDir string) (map[string]string, error) {
 		}
 		rawFiles[name] = raw
 	}
-	return ensureVersionedBundle(dataDir, rawFiles)
+	return ensureVersionedBundle(dataDir, rawFiles, onProgress)
 }
 
-func ensureVersionedBundle(dataDir string, rawFiles map[string][]byte) (map[string]string, error) {
+func ensureVersionedBundle(dataDir string, rawFiles map[string][]byte, onProgress func(ProgressEvent)) (map[string]string, error) {
 	if len(rawFiles) == 0 {
 		return map[string]string{}, nil
 	}
@@ -52,11 +67,36 @@ func ensureVersionedBundle(dataDir string, rawFiles map[string][]byte) (map[stri
 	if err := os.MkdirAll(target, 0700); err != nil {
 		return nil, err
 	}
+	names := make([]string, 0, len(rawFiles))
+	for name := range rawFiles {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+
 	out := make(map[string]string, len(rawFiles))
-	for name, raw := range rawFiles {
-		dst, err := ensureVersionedFile(target, name, raw)
-		if err != nil {
-			return nil, fmt.Errorf("释放 %s 失败：%w", name, err)
+	for idx, name := range names {
+		raw := rawFiles[name]
+		dstPath := filepath.Join(target, name)
+		cached := false
+		if current, err := os.ReadFile(dstPath); err == nil && bytes.Equal(current, raw) {
+			cached = true
+		}
+		if onProgress != nil {
+			onProgress(ProgressEvent{
+				Index:  idx + 1,
+				Total:  len(names),
+				Name:   name,
+				Bytes:  int64(len(raw)),
+				Cached: cached,
+			})
+		}
+		dst := dstPath
+		if !cached {
+			var err error
+			dst, err = ensureVersionedFile(target, name, raw)
+			if err != nil {
+				return nil, fmt.Errorf("释放 %s 失败：%w", name, err)
+			}
 		}
 		out[name] = dst
 	}

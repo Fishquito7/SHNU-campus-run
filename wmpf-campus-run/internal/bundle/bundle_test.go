@@ -22,9 +22,15 @@ func TestEnsureVersionedBundleDoesNotOverwriteLegacy(t *testing.T) {
 		"wxapkg-dump.exe": []byte("new-sidecar"),
 		"helper.exe":      []byte("new-helper"),
 	}
-	paths, err := ensureVersionedBundle(dataDir, files)
+	var events []ProgressEvent
+	paths, err := ensureVersionedBundle(dataDir, files, func(ev ProgressEvent) {
+		events = append(events, ev)
+	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if len(events) != 2 || events[0].Cached || events[1].Cached {
+		t.Fatalf("expected 2 uncached progress events on first extract, got %+v", events)
 	}
 	if !strings.Contains(paths["wxapkg-dump.exe"], filepath.Join("bin", "versions")) {
 		t.Fatalf("not versioned: %s", paths["wxapkg-dump.exe"])
@@ -36,9 +42,15 @@ func TestEnsureVersionedBundleDoesNotOverwriteLegacy(t *testing.T) {
 		t.Fatalf("versioned binary mismatch: %q err=%v", got, err)
 	}
 
-	again, err := ensureVersionedBundle(dataDir, files)
+	var cachedEvents []ProgressEvent
+	again, err := ensureVersionedBundle(dataDir, files, func(ev ProgressEvent) {
+		cachedEvents = append(cachedEvents, ev)
+	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if len(cachedEvents) != 2 || !cachedEvents[0].Cached || !cachedEvents[1].Cached {
+		t.Fatalf("expected 2 cached progress events on second run, got %+v", cachedEvents)
 	}
 	if again["wxapkg-dump.exe"] != paths["wxapkg-dump.exe"] {
 		t.Fatalf("version path changed: %s != %s", again["wxapkg-dump.exe"], paths["wxapkg-dump.exe"])

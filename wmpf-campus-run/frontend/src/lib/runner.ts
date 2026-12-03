@@ -40,6 +40,18 @@ import type {
 } from './types';
 
 export const DEFAULT_ROUTE_FILENAME = 'shnu_fengxian_2km_gcj02.json';
+export const BRIDGE_APP_ID = 'wx1644df8e4fe6f725';
+export type CdpProbeState = 'ready' | 'starting' | 'other_appid' | 'dead';
+
+export function isSessionActivelyStarting(s: RuntimeSession, nowSec = Date.now() / 1000): boolean {
+  if (!s || !s.session_id) return false;
+  if (s.state === 'closed' || s.state === 'error' || s.state === 'stopping') return false;
+  if (s.state === 'debug_ready') return false;
+  if (typeof s.created_at === 'number' && s.created_at > 0 && nowSec - s.created_at > 90) {
+    return false;
+  }
+  return true;
+}
 
 export interface EmbeddedAssets {
   userscriptSource: string;
@@ -105,6 +117,7 @@ export class CampusRunController {
 
   private boot: BootstrapResp | null = null;
   private running = false;
+  private launching = false;
   private abortCtrl: AbortController | null = null;
   private logSeq = 0;
   private logs: LogEntry[] = [];
@@ -112,6 +125,7 @@ export class CampusRunController {
 
   private telemetry: RunnerTelemetry = {
     running: false,
+    launching: false,
     stage: '待机',
     pointIndex: 0,
     pointTotal: 0,
@@ -334,15 +348,25 @@ export class CampusRunController {
     this.updateTelemetry({ stage: '待机' });
   }
 
-  async probeCDPLive(wsUrl: string): Promise<boolean> {
+  async probeCDPLive(wsUrl: string): Promise<CdpProbeState> {
     const cdp = new CdpClient(this.bridge, wsUrl, 3500);
     try {
       await cdp.connect();
-      const ctxs = await discoverContexts(cdp);
-      const best = selectBestContext(ctxs);
-      return best.url.includes(TARGET_APP_ID) || best.probe.href.includes(TARGET_APP_ID);
     } catch {
-      return false;
+      return 'dead';
+    }
+    try {
+      const ctxs = await discoverContexts(cdp);
+      if (ctxs.length === 0) return 'starting';
+      const best = selectBestContext(ctxs);
+      const haystack = `${best.url || ''} ${best.probe.href || ''}`;
+      if (haystack.includes(TARGET_APP_ID)) return 'ready';
+      if (haystack.includes(BRIDGE_APP_ID)) return 'starting';
+      if (/servicewechat\.com\/wx[0-9a-f]{16}/i.test(haystack)) return 'other_appid';
+      return 'starting';
+    } catch {
+      // Bridge WebSocket accepted the connection, but target page contexts are not ready yet.
+      return 'starting';
     } finally {
       await cdp.close();
     }
@@ -351,42 +375,100 @@ export class CampusRunController {
   // Launches the Mini Program cleanly via author's in-process two-hop runtime,
   // with ZERO script injection so fresh-account login is 100% vanilla.
   async ensureMiniProgramLaunched(): Promise<string> {
-    const login = await this.bridge.loginStatus();
-    const accounts = Array.isArray(login.accounts) ? login.accounts : [];
-    if (!accounts.some((a) => a.online)) {
-      throw new Error('当前没有在线的微信账号，请先在左侧扫码登录');
+    if (this.launching) {
+      throw new Error('小程序正在拉起中，请等待当前启动完成（首次约需 15~30 秒）');
     }
+    this.launching = true;
+    let launchTicker: ReturnType<typeof setInterval> | null = null;
+    try {
+      const login = await this.bridge.loginStatus();
+      const accounts = Array.isArray(login.accounts) ? login.accounts : [];
+      if (!accounts.some((a) => a.online)) {
+        throw new Error('当前没有在线的微信账号，请先在左侧扫码登录');
+      }
 
-    const sessions = await this.bridge.sessions();
-    const existing = extractSessionWsUrl(sessions);
-    if (existing && (await this.probeCDPLive(existing.wsUrl))) {
-      this.appendLog('ok', 'launch', `复用已打开的小程序会话 (${existing.sessionId})`);
-      return existing.wsUrl;
+      const sessions = await this.bridge.sessions();
+      if (sessions.some((s) => isSessionActivelyStarting(s))) {
+        throw new Error('检测到小程序正在初始化启动中，请等待约 15~30 秒，切勿重复点击');
+      }
+
+      const existing = extractSessionWsUrl(sessions);
+      let existingProbe: CdpProbeState = 'dead';
+      if (existing) {
+        existingProbe = await this.probeCDPLive(existing.wsUrl);
+        if (existingProbe === 'ready') {
+          this.appendLog('ok', 'launch', `复用已打开的小程序会话 (${existing.sessionId})`);
+          return existing.wsUrl;
+        }
+        if (existingProbe === 'starting') {
+          throw new Error('检测到小程序调试桥已连接且正在加载页面，请稍候片刻再操作');
+        }
+      }
+
+      // Pre-cleanup ONLY confirmed stale/broken sessions (error state, wrong appid, or dead debug_ready).
+      const hasStaleSession = sessions.some((s) => {
+        if (!s.session_id || s.state === 'closed') return false;
+        if (s.state === 'error') return true;
+        if (existing && s.session_id === existing.sessionId) {
+          return existingProbe === 'other_appid' || existingProbe === 'dead';
+        }
+        const activeId = s.active_appid || s.appid || '';
+        return Boolean(activeId && activeId !== TARGET_APP_ID && activeId !== BRIDGE_APP_ID);
+      });
+      if (hasStaleSession) {
+        this.appendLog('info', 'launch', '正在清理失效的旧小程序会话…');
+        await this.bridge.closeSession('');
+        await sleepAbortable(800);
+      }
+
+      const startedAt = Date.now();
+      const emitLaunchProgress = () => {
+        const sec = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+        const stage = sec > 0 ? `拉起小程序中 (${sec}s)` : '拉起小程序中';
+        this.updateTelemetry({
+          launching: true,
+          stage,
+          nextCpStatus: `正在拉起小程序（首次冷启动约需 15~30 秒，已等待 ${sec}s）…`,
+          rawTicker: `[LAUNCH] 正在初始化 WMPF 运行库并二跳进入「体锻打卡」（已耗时 ${sec}s，请耐心等待）…`,
+        });
+      };
+      emitLaunchProgress();
+      launchTicker = setInterval(emitLaunchProgress, 1000);
+
+      const res = await this.bridge.launchMiniProgram(TARGET_APP_ID, false);
+      if (launchTicker) {
+        clearInterval(launchTicker);
+        launchTicker = null;
+      }
+      if (res.error) {
+        this.updateTelemetry({ launching: false, stage: '拉起失败', rawTicker: '' });
+        throw new Error(res.error);
+      }
+
+      const wsUrl =
+        (res.cdp_websocket && res.cdp_websocket.trim()) ||
+        (res.cdp_port && res.cdp_port > 0 ? `ws://127.0.0.1:${res.cdp_port}` : 'ws://127.0.0.1:62000');
+
+      for (let i = 0; i < 8; i++) {
+        if ((await this.probeCDPLive(wsUrl)) === 'ready') break;
+        await sleepAbortable(1000);
+      }
+      this.updateTelemetry({
+        launching: false,
+        stage: '小程序已打开',
+        nextCpStatus: '小程序已就绪',
+        rawTicker: '',
+      });
+      return wsUrl;
+    } catch (err) {
+      this.updateTelemetry({ launching: false, stage: '待机', rawTicker: '' });
+      throw err;
+    } finally {
+      if (launchTicker) {
+        clearInterval(launchTicker);
+      }
+      this.launching = false;
     }
-
-    // Close any stale/broken sessions before launching fresh.
-    if (sessions.some((s) => s.session_id && s.state !== 'closed')) {
-      await this.bridge.closeSession('');
-      await sleepAbortable(800);
-    }
-
-    this.updateTelemetry({ stage: '拉起小程序中' });
-    const res = await this.bridge.launchMiniProgram(TARGET_APP_ID, false);
-    if (res.error) {
-      this.updateTelemetry({ stage: '拉起失败' });
-      throw new Error(res.error);
-    }
-
-    const wsUrl =
-      (res.cdp_websocket && res.cdp_websocket.trim()) ||
-      (res.cdp_port && res.cdp_port > 0 ? `ws://127.0.0.1:${res.cdp_port}` : 'ws://127.0.0.1:62000');
-
-    for (let i = 0; i < 8; i++) {
-      if (await this.probeCDPLive(wsUrl)) break;
-      await sleepAbortable(1000);
-    }
-    this.updateTelemetry({ stage: '小程序已打开' });
-    return wsUrl;
   }
 
   async launchMiniProgramOnly(): Promise<void> {
@@ -408,13 +490,16 @@ export class CampusRunController {
   }
 
   async startRunnerOnly(opts: RunOptions): Promise<void> {
+    if (this.launching) {
+      throw new Error('小程序正在拉起中，请等待启动完成后再操作');
+    }
     if (this.running) {
       throw new Error('后台回放引擎正在运行，请先点击停止脚本');
     }
     const sessions = await this.bridge.sessions();
     const active = extractSessionWsUrl(sessions);
     const wsUrl = active?.wsUrl || 'ws://127.0.0.1:62000';
-    if (!(await this.probeCDPLive(wsUrl))) {
+    if ((await this.probeCDPLive(wsUrl)) !== 'ready') {
       throw new Error('未检测到已打开的「体锻打卡」小程序，请先点击拉起小程序');
     }
     const route = await this.loadRouteForRun(opts);

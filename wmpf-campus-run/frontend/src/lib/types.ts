@@ -103,11 +103,17 @@ export interface RuntimeSession {
   requested_appid?: string;
   active_appid?: string;
   state?: string;
+  created_at?: number;
+  worker_started?: boolean;
+  host_connected?: boolean;
+  login_ok?: boolean;
+  setup_seen?: boolean;
   debug_connected?: boolean;
   cdp_websocket?: string;
   cdp_port?: number;
   launch_mode?: string;
   jumped?: boolean;
+  ready_failure?: string;
   error?: string;
 }
 
@@ -122,6 +128,8 @@ export interface BootstrapResp {
   dump_reachable: boolean;
   sessions: RuntimeSession[];
   logs: string[];
+  bundle_ready?: boolean;
+  bundle_status?: string;
   bundle_error?: string;
 }
 
@@ -130,6 +138,8 @@ export interface RuntimeHealthResp {
   dump_url: string;
   dump_reachable: boolean;
   sessions: RuntimeSession[];
+  bundle_ready?: boolean;
+  bundle_status?: string;
 }
 
 export interface QRCreateResp {
@@ -168,6 +178,7 @@ export interface LogEntry {
 
 export interface RunnerTelemetry {
   running: boolean;
+  launching: boolean;
   stage: string;
   pointIndex: number;
   pointTotal: number;

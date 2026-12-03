@@ -2,7 +2,7 @@ import './styles.css';
 import userscriptSource from '../assets/wmpf-gps-userscript.js?raw';
 import presetWaypointsRaw from '../assets/shnu_fengxian_waypoints_wgs84.json';
 import { createWailsHostBridge } from './lib/wailsBridge';
-import { CampusRunController, extractSessionWsUrl } from './lib/runner';
+import { CampusRunController, extractSessionWsUrl, isSessionActivelyStarting } from './lib/runner';
 import type {
   LogEntry,
   LoginStatusResp,
@@ -39,6 +39,23 @@ let qrTimer: ReturnType<typeof setInterval> | null = null;
 let allLogs: LogEntry[] = [];
 let pollBusy = false;
 let liveTickerEl: HTMLDivElement | null = null;
+let launchActionBusy = false;
+let lastTelemetry: RunnerTelemetry | null = null;
+let lastDumpReachable = false;
+let startupInitActive = true;
+const ONE_CLICK_LABEL = '🚀 一键拉起小程序并等待登录后开跑';
+
+function syncActionButtons(): void {
+  const launching = launchActionBusy || Boolean(lastTelemetry?.launching);
+  const running = Boolean(lastTelemetry?.running);
+  const btnOneClick = byId<HTMLButtonElement>('btnOneClick');
+  btnOneClick.disabled = launching || running;
+  btnOneClick.textContent = launching ? `⏳ ${lastTelemetry?.stage || '正在拉起小程序'}…` : ONE_CLICK_LABEL;
+  byId<HTMLButtonElement>('btnLaunchOnly').disabled = launching;
+  byId<HTMLButtonElement>('btnRunOnly').disabled = launching || running;
+  byId<HTMLButtonElement>('btnStopRunner').disabled = !running;
+  byId<HTMLButtonElement>('btnCloseApp').disabled = launching;
+}
 
 function appendLog(entry: LogEntry): void {
   if (!entry || !entry.message) return;
@@ -89,10 +106,11 @@ function updateLiveTickerInConsole(text: string): void {
 }
 
 function renderTelemetry(tel: RunnerTelemetry): void {
+  lastTelemetry = tel;
   const stage = tel.stage || '待机';
   const pillStage = byId<HTMLSpanElement>('pillStage');
   pillStage.innerHTML = `<span class="dot"></span>${escapeHtml(stage)}`;
-  pillStage.className = 'pill ' + (tel.running ? 'busy' : stage === '已自动提交' ? 'up' : '');
+  pillStage.className = 'pill ' + (tel.running || tel.launching ? 'busy' : stage === '已自动提交' ? 'up' : '');
 
   const target = tel.targetKm > 0 ? tel.targetKm : 2.0;
   const km = Number(tel.mileageKm || 0);
@@ -112,14 +130,12 @@ function renderTelemetry(tel: RunnerTelemetry): void {
   if (tel.nextCpStatus) {
     byId('nextCpHint').textContent = tel.nextCpStatus;
   }
-  if (tel.running && tel.rawTicker) {
+  if ((tel.running || tel.launching) && tel.rawTicker) {
     updateLiveTickerInConsole(tel.rawTicker);
-  } else if (!tel.running) {
+  } else if (!tel.running && !tel.launching) {
     updateLiveTickerInConsole('');
   }
-  byId<HTMLButtonElement>('btnStopRunner').disabled = !tel.running;
-  byId<HTMLButtonElement>('btnOneClick').disabled = Boolean(tel.running);
-  byId<HTMLButtonElement>('btnRunOnly').disabled = Boolean(tel.running);
+  syncActionButtons();
 }
 
 const controller = new CampusRunController(
@@ -134,13 +150,51 @@ function renderHealth(h: RuntimeHealthResp): void {
   pRt.innerHTML = `<span class="dot"></span>运行库${h.runtime_exists ? '就绪' : '缺失'}`;
 
   const pDump = byId('pillDump');
-  pDump.className = 'pill' + (h.dump_reachable ? ' up' : '');
-  pDump.innerHTML = `<span class="dot"></span>授权服务`;
+  if (h.bundle_ready === false) {
+    startupInitActive = true;
+    pDump.className = 'pill busy';
+    pDump.innerHTML = `<span class="dot"></span>${escapeHtml(h.bundle_status || '释放组件中…')}`;
+    if (!lastTelemetry?.running && !lastTelemetry?.launching) {
+      updateLiveTickerInConsole(`[INIT] ${h.bundle_status || '正在释放内置运行组件'}，首次启动约需 3~5 秒，请稍候…`);
+    }
+    const accBox = byId('accList');
+    if (!accBox.querySelector('.acc-item')) {
+      accBox.innerHTML = `<div class="hint">${escapeHtml(h.bundle_status || '正在释放内置运行组件…')}</div>`;
+    }
+  } else if (h.dump_reachable) {
+    if (startupInitActive && !lastTelemetry?.running && !lastTelemetry?.launching) {
+      updateLiveTickerInConsole('');
+    }
+    startupInitActive = false;
+    pDump.className = 'pill up';
+    pDump.innerHTML = `<span class="dot"></span>授权服务`;
+  } else {
+    startupInitActive = true;
+    pDump.className = 'pill busy';
+    pDump.innerHTML = `<span class="dot"></span>启动授权服务…`;
+    if (!lastTelemetry?.running && !lastTelemetry?.launching) {
+      updateLiveTickerInConsole('[INIT] 内置组件已就绪，正在启动本地微信授权服务…');
+    }
+    const accBox = byId('accList');
+    if (!accBox.querySelector('.acc-item')) {
+      accBox.innerHTML = '<div class="hint">正在启动本地授权服务…</div>';
+    }
+  }
 
-  const active = extractSessionWsUrl(Array.isArray(h.sessions) ? h.sessions : []);
+  const sessions = Array.isArray(h.sessions) ? h.sessions : [];
+  const active = extractSessionWsUrl(sessions);
+  const starting = !active && sessions.some((s) => isSessionActivelyStarting(s));
   const pCdp = byId('pillCdp');
-  pCdp.className = 'pill' + (active ? ' up' : '');
-  pCdp.innerHTML = `<span class="dot"></span>${active ? '小程序已运行' : '小程序未启动'}`;
+  if (active) {
+    pCdp.className = 'pill up';
+    pCdp.innerHTML = `<span class="dot"></span>小程序已运行`;
+  } else if (starting || launchActionBusy || lastTelemetry?.launching) {
+    pCdp.className = 'pill busy';
+    pCdp.innerHTML = `<span class="dot"></span>小程序启动中…`;
+  } else {
+    pCdp.className = 'pill';
+    pCdp.innerHTML = `<span class="dot"></span>小程序未启动`;
+  }
 }
 
 function renderAccounts(data: LoginStatusResp): void {
@@ -422,30 +476,36 @@ function wireEvents(): void {
   });
 
   byId('btnOneClick').addEventListener('click', async () => {
-    const btn = byId<HTMLButtonElement>('btnOneClick');
-    btn.disabled = true;
+    if (launchActionBusy) return;
+    launchActionBusy = true;
+    syncActionButtons();
     try {
       await controller.oneClickLaunchAndRun(readRunOptions());
     } catch (e) {
       controller.appendLog('err', 'ui', `启动失败: ${errMsg(e)}`);
-      btn.disabled = false;
+    } finally {
+      launchActionBusy = false;
+      syncActionButtons();
     }
   });
 
   byId('btnLaunchOnly').addEventListener('click', async () => {
-    const btn = byId<HTMLButtonElement>('btnLaunchOnly');
-    btn.disabled = true;
+    if (launchActionBusy) return;
+    launchActionBusy = true;
+    syncActionButtons();
     try {
       await controller.launchMiniProgramOnly();
       await refreshAll();
     } catch (e) {
       controller.appendLog('err', 'ui', `打开小程序失败: ${errMsg(e)}`);
     } finally {
-      btn.disabled = false;
+      launchActionBusy = false;
+      syncActionButtons();
     }
   });
 
   byId('btnRunOnly').addEventListener('click', async () => {
+    if (launchActionBusy) return;
     try {
       await controller.startRunnerOnly(readRunOptions());
     } catch (e) {
@@ -458,6 +518,7 @@ function wireEvents(): void {
   });
 
   byId('btnCloseApp').addEventListener('click', async () => {
+    if (launchActionBusy) return;
     try {
       await controller.closeMiniProgram();
       await refreshAll();
@@ -492,16 +553,25 @@ window.addEventListener('DOMContentLoaded', async () => {
   await loadRoutes();
   await refreshAll();
 
-  setInterval(async () => {
+  const pollHealth = async () => {
     if (pollBusy) return;
     pollBusy = true;
     try {
       const h = await controller.getRuntimeHealth();
       renderHealth(h);
+      if (h.dump_reachable && !lastDumpReachable) {
+        lastDumpReachable = true;
+        const acc = await controller.getLoginStatus();
+        renderAccounts(acc);
+      } else if (!h.dump_reachable) {
+        lastDumpReachable = false;
+      }
     } catch {
       // ignore
     } finally {
       pollBusy = false;
     }
-  }, 2500);
+    setTimeout(() => void pollHealth(), startupInitActive ? 700 : 2500);
+  };
+  setTimeout(() => void pollHealth(), 700);
 });

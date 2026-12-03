@@ -1,6 +1,6 @@
 # SHNU-CampusRun 技术栈与完整原理梳理
 
-本文档记录 `SHNU-campus-run`（正式版 `v2.0.1`）的整体技术架构、上游 `WMPFWorkbench-go` 底层能力拆解、脱离 PC 微信拉起未收录小程序的完整机制，以及前端 CDP 回放与真人跑步运动学原理。
+本文档记录 `SHNU-campus-run`（正式版 `v2.0.2`）的整体技术架构、上游 `WMPFWorkbench-go` 底层能力拆解、脱离 PC 微信拉起未收录小程序的完整机制，以及前端 CDP 回放与真人跑步运动学原理。
 
 ---
 

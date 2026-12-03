@@ -377,7 +377,7 @@ test('Login-page non-injection guard: NEVER injects while on pages/login/index, 
   const bridge: WailsHostBridge = {
     async bootstrap() {
       return {
-        version: '2.0.1',
+        version: '2.0.2',
         root: 'C:\\mock',
         data_dir: 'C:\\mock\\data',
         runtime_dir: 'C:\\mock\\runtime\\5.10.7300.414',
@@ -485,4 +485,129 @@ test('Parse default SHNU JSON route cleanly with zero >7m steps', () => {
   assert.ok(loaded.points.length > 400);
   assert.equal(loaded.over7Count, 0);
   assert.equal(loaded.checkpoints.length, 4);
+});
+
+test('Concurrent launch and starting empty-target bridge NEVER trigger closeSession kill', async () => {
+  // Mock CDP bridge accepting WS connections while Mini Program page targets are still empty
+  // (exact fingerprint of sessions\\5cdc9b346ccb1e74 during 15s cold-start silence).
+  const emptyBridge = await startMockCdpServer((req) => {
+    if (req.method === 'Target.getTargets') {
+      return { targetInfos: [] };
+    }
+    return { result: { value: null } };
+  });
+
+  let closeCalls = 0;
+  let releaseLaunch!: () => void;
+  const launchGate = new Promise<void>((r) => {
+    releaseLaunch = r;
+  });
+
+  const bridge: WailsHostBridge = {
+    async bootstrap() {
+      return {
+        version: '2.0.2',
+        root: 'C:\\mock',
+        data_dir: 'C:\\mock\\data',
+        runtime_dir: 'C:\\mock\\runtime\\5.10.7300.414',
+        runtime_exists: true,
+        routes_dir: 'C:\\mock\\routes',
+        dump_url: 'http://127.0.0.1:18788',
+        dump_reachable: true,
+        sessions: [],
+        logs: [],
+      };
+    },
+    async runtimeHealth() {
+      return { runtime_exists: true, dump_url: 'http://127.0.0.1:18788', dump_reachable: true, sessions: [] };
+    },
+    async sessions() {
+      return [];
+    },
+    async startLogin() {
+      return { healthy: true };
+    },
+    async loginStatus() {
+      return { accounts: [{ openid: 'ow_test', nickname: 'Tester', online: true, current: true }] };
+    },
+    async refreshAccount() {
+      return { ok: true };
+    },
+    async selectAccount() {},
+    async deleteAccount() {
+      return { ok: true };
+    },
+    async qrCreate() {
+      return { session_id: 'qr1', image_base64: '', ttl_seconds: 240, expires_at: Date.now() + 240000 };
+    },
+    async qrPoll() {
+      return { status: 'waiting' };
+    },
+    async qrConfirm() {
+      return { status: 'confirmed' };
+    },
+    async launchMiniProgram() {
+      await launchGate;
+      return { session_id: 's-new', active_appid: 'wx793a91cb16d89ad0', cdp_websocket: emptyBridge.url, state: 'debug_ready' };
+    },
+    async closeSession() {
+      closeCalls++;
+      return { ok: true };
+    },
+    async listRoutes() {
+      return [];
+    },
+    async readRoute() {
+      return '';
+    },
+    async saveRoute() {},
+    async openRoutesFolder() {},
+    wsConnect: (url, ms) => createNodeWsConnection(url, ms),
+  };
+
+  try {
+    const ctrl = new CampusRunController(bridge, {
+      userscriptSource: '',
+      presetWaypoints: loadPresetWaypoints(),
+    });
+
+    // 1. Probe against open bridge with empty targets must classify as 'starting', not 'dead'.
+    const probeState = await ctrl.probeCDPLive(emptyBridge.url);
+    assert.equal(probeState, 'starting');
+
+    // 2. Concurrent second click while first launch is in flight must reject without calling closeSession.
+    const first = ctrl.ensureMiniProgramLaunched();
+    await new Promise((r) => setTimeout(r, 40));
+    await assert.rejects(() => ctrl.launchMiniProgramOnly(), /正在拉起中/);
+    assert.equal(closeCalls, 0);
+
+    releaseLaunch();
+    await first;
+    assert.equal(closeCalls, 0);
+
+    // 3. A separate controller seeing an already-starting session must also refuse to closeSession.
+    const bridgeWithStarting: WailsHostBridge = {
+      ...bridge,
+      async sessions() {
+        return [
+          {
+            session_id: '5cdc9b346ccb1e74',
+            appid: 'wx1644df8e4fe6f725',
+            requested_appid: 'wx793a91cb16d89ad0',
+            state: 'starting',
+            created_at: Date.now() / 1000 - 8,
+            cdp_websocket: emptyBridge.url,
+          },
+        ];
+      },
+    };
+    const ctrl2 = new CampusRunController(bridgeWithStarting, {
+      userscriptSource: '',
+      presetWaypoints: loadPresetWaypoints(),
+    });
+    await assert.rejects(() => ctrl2.ensureMiniProgramLaunched(), /正在初始化启动中/);
+    assert.equal(closeCalls, 0);
+  } finally {
+    await emptyBridge.close();
+  }
 });
