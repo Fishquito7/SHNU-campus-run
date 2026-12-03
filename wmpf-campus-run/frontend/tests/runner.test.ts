@@ -377,7 +377,7 @@ test('Login-page non-injection guard: NEVER injects while on pages/login/index, 
   const bridge: WailsHostBridge = {
     async bootstrap() {
       return {
-        version: '2.0.0',
+        version: '2.0.1',
         root: 'C:\\mock',
         data_dir: 'C:\\mock\\data',
         runtime_dir: 'C:\\mock\\runtime\\5.10.7300.414',

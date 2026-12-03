@@ -33,7 +33,7 @@ var assets embed.FS
 
 const (
 	appTitle           = "SHNUCampusRun"
-	appVersion         = "2.0.0"
+	appVersion         = "2.0.1"
 	logSignatureWindow = 20 * time.Second
 )
 
