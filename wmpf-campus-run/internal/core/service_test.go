@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"net"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -62,5 +64,30 @@ func TestLaunchSurfacesUnderlyingListingError(t *testing.T) {
 	_, err = svc.Launch(context.Background(), "wx793a91cb16d89ad0", "", 0, false)
 	if err == nil || !strings.Contains(err.Error(), "授权账号文件不存在") {
 		t.Fatalf("expected underlying listing error to surface, got: %v", err)
+	}
+}
+
+func TestNewDoesNotReadOrMigrateExternalAppDataAccount(t *testing.T) {
+	dir := t.TempDir()
+	fakeRoaming := t.TempDir()
+	legacyDir := filepath.Join(fakeRoaming, "wxapkg-dump", "remote")
+	if err := os.MkdirAll(legacyDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(legacyDir, "account.json"), []byte(`{"schema":2}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("APPDATA", fakeRoaming)
+
+	p, err := app.Resolve(dir)
+	if err != nil {
+		t.Fatalf("app.Resolve failed: %v", err)
+	}
+	svc := New(p)
+	defer svc.Close()
+
+	localAcc := filepath.Join(svc.RemoteHome, "account.json")
+	if _, err := os.Stat(localAcc); !os.IsNotExist(err) {
+		t.Fatalf("portable mode must not copy legacy account from %%APPDATA%%: %s (err=%v)", localAcc, err)
 	}
 }

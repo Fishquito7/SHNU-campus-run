@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestResolveFallsBackWhenInstallDataUnwritable(t *testing.T) {
+func TestResolveNeverFallsBackToLocalAppData(t *testing.T) {
 	root := t.TempDir()
 	local := t.TempDir()
 	t.Setenv("LOCALAPPDATA", local)
@@ -15,21 +15,11 @@ func TestResolveFallsBackWhenInstallDataUnwritable(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "data"), []byte("blocked"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	p, err := resolvePaths(root, false)
-	if err != nil {
-		t.Fatal(err)
+	if _, err := resolvePaths(root, false); err == nil {
+		t.Fatal("expected unwritable install data dir to fail without falling back to LOCALAPPDATA")
 	}
-	if !p.DataFallback || p.DataWarning == "" {
-		t.Fatalf("fallback not recorded: %#v", p)
-	}
-	if want := filepath.Join(local, "WMPFWorkbench"); p.Data != want {
-		t.Fatalf("data=%s want=%s", p.Data, want)
-	}
-	if want := filepath.Join(p.Data, "out"); p.Out != want {
-		t.Fatalf("out=%s want=%s", p.Out, want)
-	}
-	if want := filepath.Join(root, "runtime", "5.10.7300.414"); p.Runtime != want {
-		t.Fatalf("runtime=%s want=%s", p.Runtime, want)
+	if _, err := os.Stat(filepath.Join(local, "WMPFWorkbench")); !os.IsNotExist(err) {
+		t.Fatalf("unexpected external fallback dir created in LOCALAPPDATA: %v", err)
 	}
 }
 
@@ -44,22 +34,33 @@ func TestResolveExplicitUnwritableDataFails(t *testing.T) {
 	}
 }
 
-func TestPathsDoNotDependOnWorkingDirectory(t *testing.T) {
+func TestPathsDoNotScanExternalWeChatAppData(t *testing.T) {
 	root := t.TempDir()
+	fakeRoaming := t.TempDir()
+	uid := "0123456789abcdef0123456789abcdef"
+	externalWeChat := filepath.Join(fakeRoaming, "Tencent", "xwechat", "radium", "users", uid, "applet")
+	if err := os.MkdirAll(externalWeChat, 0700); err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("WMPF_HOME", root)
-	t.Setenv("APPDATA", "")
+	t.Setenv("APPDATA", fakeRoaming)
 	t.Setenv("WMPF_DATA_ROOT", filepath.Join(root, "custom-profile"))
+
 	p, err := Resolve("")
 	if err != nil || p.Root != root || p.Profile != filepath.Join(root, "custom-profile") {
 		t.Fatalf("paths: %+v %v", p, err)
 	}
-	uid := "0123456789abcdef0123456789abcdef"
-	ap := filepath.Join(p.Profile, "users", uid, "applet")
-	if err := os.MkdirAll(ap, 0700); err != nil {
+	for _, r := range p.Roots {
+		if r.Label == "wechat4x" {
+			t.Fatalf("portable mode must not include external wechat4x root: %+v", p.Roots)
+		}
+	}
+	localApplet := filepath.Join(p.Profile, "users", uid, "applet")
+	if err := os.MkdirAll(localApplet, 0700); err != nil {
 		t.Fatal(err)
 	}
 	dirs, err := p.Applets()
-	if err != nil || len(dirs) != 1 || dirs[0].Path != ap {
-		t.Fatalf("applets: %+v %v", dirs, err)
+	if err != nil || len(dirs) != 1 || dirs[0].Path != localApplet {
+		t.Fatalf("applets must only include local workbench profile: %+v %v", dirs, err)
 	}
 }

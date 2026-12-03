@@ -20,6 +20,7 @@ import (
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/windows"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 	"wmpfworkbench/internal/app"
 	"wmpfworkbench/internal/bundle"
@@ -558,6 +559,9 @@ func main() {
 		rt.Logf = backend.logf
 	}
 
+	webviewDataDir := filepath.Join(p.Data, "webview2")
+	_ = os.MkdirAll(webviewDataDir, 0700)
+
 	err = wails.Run(&options.App{
 		Title:     appTitle,
 		Width:     1020,
@@ -566,6 +570,9 @@ func main() {
 		MinHeight: 580,
 		AssetServer: &assetserver.Options{
 			Assets: assets,
+		},
+		Windows: &windows.Options{
+			WebviewUserDataPath: webviewDataDir,
 		},
 		OnStartup: backend.Startup,
 		Bind:      []any{backend},

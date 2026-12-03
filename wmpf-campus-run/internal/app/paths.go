@@ -72,33 +72,17 @@ func resolvePaths(root string, explicitRoot bool) (Paths, error) {
 		Runtime:      env("WMPF_RUNTIME_DIR", filepath.Join(root, "runtime", "5.10.7300.414")),
 		DataFallback: fallback, DataWarning: warning,
 	}
+	// Portable mode: never scan %APPDATA%\Tencent\xwechat\radium outside the app folder.
 	p.Roots = []Profile{{"workbench", p.Profile}}
-	if roaming := os.Getenv("APPDATA"); roaming != "" {
-		p.Roots = append(p.Roots, Profile{"wechat4x", filepath.Join(roaming, "Tencent", "xwechat", "radium")})
-	}
 	return p, nil
 }
 
-func resolveDataRoot(desired string, explicit bool) (string, bool, string, error) {
+func resolveDataRoot(desired string, _ bool) (string, bool, string, error) {
 	if err := ensureWritableDir(desired); err == nil {
 		return desired, false, "", nil
-	} else if explicit {
-		return "", false, "", fmt.Errorf("数据目录不可写：%s：%w", desired, err)
+	} else {
+		return "", false, "", fmt.Errorf("程序目录不可写（请将程序放到可写的本地目录，不会写入系统 AppData）：%s：%w", desired, err)
 	}
-	base := os.Getenv("LOCALAPPDATA")
-	if base == "" {
-		if cache, err := os.UserCacheDir(); err == nil {
-			base = cache
-		}
-	}
-	if base == "" {
-		return "", false, "", errors.New("安装目录不可写，且无法定位 LOCALAPPDATA 或用户缓存目录")
-	}
-	fallbackDir := filepath.Join(base, "WMPFWorkbench")
-	if err := ensureWritableDir(fallbackDir); err != nil {
-		return "", false, "", fmt.Errorf("安装目录和数据回退目录均不可写：%s：%w", fallbackDir, err)
-	}
-	return fallbackDir, true, fmt.Sprintf("安装目录不可写，数据目录已回退到 %s", fallbackDir), nil
 }
 
 func ensureWritableDir(path string) error {

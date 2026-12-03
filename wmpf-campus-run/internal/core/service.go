@@ -100,8 +100,9 @@ func New(p app.Paths) *Service {
 	if remoteHome == "" {
 		remoteHome = filepath.Join(p.Data, "desktop", "remote")
 	}
+	// Strictly portable: keep wxapkg-dump remote_home inside <app>\data\desktop\remote
+	// and never read or migrate legacy accounts from %APPDATA%\wxapkg-dump\remote.
 	_ = os.Setenv("WXAPKG_REMOTE_HOME", remoteHome)
-	_ = account.MigrateDumpRemoteHome(remoteHome)
 
 	acc := account.New(cfg)
 
@@ -165,7 +166,20 @@ func (s *Service) Close() {
 	s.cdpPool = nil
 	s.session = nil
 	s.activeWS = ""
+	twoHopIDs := make([]string, 0, len(s.twoHop))
+	for sid := range s.twoHop {
+		twoHopIDs = append(twoHopIDs, sid)
+	}
+	s.twoHop = map[string]twoHopSession{}
 	s.mu.Unlock()
+
+	for _, sid := range twoHopIDs {
+		_ = os.Remove(filepath.Join(os.TempDir(), "wmpf-unhide-"+sid+".flag"))
+		_ = os.Remove(filepath.Join(os.TempDir(), "wmpf-window-mode-"+sid+".txt"))
+		_ = os.Remove(filepath.Join(os.TempDir(), "wmpf-close-bridge-"+sid+".txt"))
+		clearNativeJumpHookForSession(sid)
+	}
+	clearGlobalNativeJumpHook()
 
 	for _, conn := range toClose {
 		conn.Close()

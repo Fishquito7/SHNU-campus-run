@@ -120,6 +120,12 @@ func clearNativeJumpHookForSession(sid string) {
 	_ = os.Remove(filepath.Join(dir, "wmpf-jump-hook-arm-"+sid+".flag"))
 }
 
+func clearGlobalNativeJumpHook() {
+	targetFlag, armFlag := nativeJumpFlagPaths()
+	_ = os.Remove(targetFlag)
+	_ = os.Remove(armFlag)
+}
+
 func jumpTimeout(args jumpArgs) time.Duration {
 	return time.Duration(args.TimeoutMS) * time.Millisecond
 }
