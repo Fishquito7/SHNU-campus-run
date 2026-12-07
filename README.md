@@ -8,12 +8,12 @@
 
 本项目包含两部分，可配合使用或单独使用：
 
-1. **Windows 桌面助手（`wmpf-campus-run/`）**：单可执行文件 `SHNU-CampusRun.exe`，内置裁切版 WMPF 运行时宿主与扫码授权服务，脱离 PC 微信独立拉起「体锻打卡」小程序，全自动完成 2.05 km 真人配速回放、4 点打卡与达标提交，无需安装 Node.js 或 Python。
+1. **校园跑桌面助手（`wmpf-campus-run/`）**：单可执行文件 `SHNU-CampusRun.exe`，内置裁切版 WMPF 运行时宿主与扫码授权服务，脱离 PC 微信独立拉起「体锻打卡」小程序，全自动完成 2.05 km 真人配速回放、4 点打卡与达标提交，无需安装 Node.js 或 Python。
 2. **本地网页路线与配速编辑器（`route-editor/` & `routes/`）**：纯静态网页工具，浏览器直接打开即可编辑路线、切换底图、生成不同随机种子的真人跑步轨迹并导出 GPX 1.1 / JSON。
 
 ## 核心特性
 
-### 桌面助手（`SHNU-CampusRun`）
+### 校园跑桌面助手（`SHNU-CampusRun`）
 
 - **单进程零外部依赖**：基于 Go + Wails v2 与纯 TypeScript（Vite）前端构建，进程内集成 WMPF 登录服务、二跳拉起与本地 CDP 调试桥，不依赖 Node.js，不再拉起隐藏的外部控制台或额外代理进程。
 - **新号登录页零侵入保护**：底层彻底移除启动期 `WeixinJSBridge` 抓包 Hook（`runtimeManager.OnSetup = nil`），前端在进入跑步链路前只读检查当前小程序页面路由，停留在 `pages/login/index` 学号登录页时不注入任何脚本，确保新号输入学号密码可正常登录。
