@@ -3,11 +3,14 @@
 package dumpclient
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
+	"time"
 
 	"golang.org/x/sys/windows"
 )
@@ -22,7 +25,11 @@ func netstatExecutable() string {
 }
 
 func queryListenerProcess(port int) (listenerProcess, error) {
-	out, err := exec.Command(netstatExecutable(), "-ano", "-p", "tcp").Output()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, netstatExecutable(), "-ano", "-p", "tcp")
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
+	out, err := cmd.Output()
 	if err != nil {
 		return listenerProcess{}, fmt.Errorf("netstat 失败：%w", err)
 	}

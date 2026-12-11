@@ -183,7 +183,13 @@ func New(o Options) *Client {
 		o.BaseURL = defaultBase
 	}
 	o.BaseURL = strings.TrimRight(o.BaseURL, "/")
-	c := &Client{opts: o, http: &http.Client{Transport: &http.Transport{Proxy: nil}, Timeout: 15 * time.Second}}
+	c := &Client{opts: o, http: &http.Client{
+		Transport: &http.Transport{Proxy: nil},
+		Timeout:   15 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}}
 	if o.ExePath == "" {
 		c.opts.ExePath, c.searched = resolveExe(inferDataDir(o.ManagedDir))
 	}
@@ -364,11 +370,11 @@ func (c *Client) Ensure(ctx context.Context) error {
 		if !c.opts.AutoStart {
 			return c.incompatibleSidecarError()
 		}
+		c.mu.Lock()
+		defer c.mu.Unlock()
 		if err := c.ensureExe(); err != nil {
 			return err
 		}
-		c.mu.Lock()
-		defer c.mu.Unlock()
 		if c.Reachable(ctx) {
 			supported, probeErr = c.keepAliveCompatible(ctx)
 			if probeErr != nil {
@@ -386,11 +392,11 @@ func (c *Client) Ensure(ctx context.Context) error {
 	if !c.opts.AutoStart {
 		return errors.New("wxapkg-dump server 未运行")
 	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	if err := c.ensureExe(); err != nil {
 		return err
 	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
 	if c.Reachable(ctx) {
 		supported, probeErr := c.keepAliveCompatible(ctx)
 		if probeErr != nil {
@@ -445,6 +451,14 @@ func (c *Client) startLocked(ctx context.Context) error {
 		return err
 	}
 	c.cmd = cmd
+	go func(started *exec.Cmd) {
+		_ = started.Wait()
+		c.mu.Lock()
+		if c.cmd == started {
+			c.cmd = nil
+		}
+		c.mu.Unlock()
+	}(cmd)
 	c.logf("wxapkg-dump sidecar 已启动：%s", c.opts.BaseURL)
 	// ctx only bounds how long the caller waits for readiness.
 	waitCtx, cancel := context.WithTimeout(ctx, 8*time.Second)

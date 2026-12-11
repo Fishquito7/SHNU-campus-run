@@ -30,6 +30,7 @@ import (
 	"wmpfworkbench/internal/dumpclient"
 	"wmpfworkbench/internal/hostruntime"
 	"wmpfworkbench/internal/launch"
+	"wmpfworkbench/internal/qrlogin"
 )
 
 type Runtime interface {
@@ -45,9 +46,36 @@ func validSessionID(id string) bool {
 	return sessionIDPattern.MatchString(id) && id != "." && id != ".."
 }
 
+type sharedHostController interface {
+	IsSharedHostSession(sessionID string) bool
+	HostControlID(sessionID string) string
+	AcquireBridgeJump(ctx context.Context, accountKey string) (func(), error)
+	SetRoutePort(sessionID, appid string, targetPort int) error
+	ClearRoutePort(sessionID, appid string) error
+	SetAppWindowHidden(sessionID, appid string, hidden bool) (bool, error)
+	CloseAppletOnHost(sessionID, appid string) (bool, error)
+}
+
+func (s *Service) sharedHost() sharedHostController {
+	if s == nil || s.Runtime == nil {
+		return nil
+	}
+	sh, _ := s.Runtime.(sharedHostController)
+	return sh
+}
+
+func (s *Service) hostControlID(sid string) string {
+	if sh := s.sharedHost(); sh != nil && sid != "" {
+		if cid := strings.TrimSpace(sh.HostControlID(sid)); cid != "" {
+			return cid
+		}
+	}
+	return sid
+}
+
 func recoverableReadyFailure(reason string) bool {
 	switch reason {
-	case "host_timeout", "repeated_reset", "bad_preload", "login_failed", "watchdog", "observer_failed":
+	case "host_timeout", "repeated_reset", "host_reset", "bad_preload", "preload_only", "login_failed", "watchdog", "observer_failed":
 		return true
 	default:
 		return false
@@ -70,6 +98,7 @@ type Service struct {
 	Config        *config.Store
 	Account       *account.Client
 	Dump          *dumpclient.Client
+	QRLogin       *qrlogin.Service
 	Runtime       Runtime
 	RemoteHome    string
 	DumpWorkspace string
@@ -129,6 +158,7 @@ func New(p app.Paths) *Service {
 		ManagedDir: filepath.Join(p.Data, "bin"),
 	})
 
+	qrLogin := qrlogin.New(remoteHome)
 	launchClient := launch.New(acc)
 	runtimeManager := hostruntime.New(p, cfg, acc)
 	// Intentionally leave runtimeManager.OnSetup == nil so zero hooks are injected
@@ -144,6 +174,7 @@ func New(p app.Paths) *Service {
 		Config:        cfg,
 		Account:       acc,
 		Dump:          dump,
+		QRLogin:       qrLogin,
 		Runtime:       runtimeManager,
 		RemoteHome:    remoteHome,
 		DumpWorkspace: workspace,
@@ -203,6 +234,9 @@ func (s *Service) Close() {
 		_ = os.Remove(filepath.Join(os.TempDir(), "wmpf-window-mode-"+sid+".txt"))
 		_ = os.Remove(filepath.Join(os.TempDir(), "wmpf-close-bridge-"+sid+".txt"))
 		clearNativeJumpHookForSession(sid)
+		if controlID := s.hostControlID(sid); controlID != "" && controlID != sid {
+			clearNativeJumpHookForSession(controlID)
+		}
 	}
 	clearGlobalNativeJumpHook()
 
@@ -217,10 +251,65 @@ func (s *Service) Close() {
 	}
 }
 
-// --- Account & QR Login (wxapkg-dump sidecar) ---
+// --- Account & QR Login (built-in pure-Go GameAssist/syzslogin service) ---
 
-func (s *Service) LoginEnsure(ctx context.Context) error { return s.Dump.Ensure(ctx) }
-func (s *Service) LoginStop()                            { s.Dump.Stop() }
+func (s *Service) LoginEnsure(ctx context.Context) error {
+	if s.QRLogin != nil {
+		return s.QRLogin.Ensure(ctx)
+	}
+	return s.Dump.Ensure(ctx)
+}
+
+func (s *Service) LoginStop() {
+	if s.Dump != nil {
+		s.Dump.Stop()
+	}
+}
+
+func (s *Service) LoginURL() string {
+	if s.QRLogin != nil {
+		return s.QRLogin.Label()
+	}
+	if s.Dump != nil {
+		return s.Dump.BaseURL()
+	}
+	return ""
+}
+
+func (s *Service) LoginReachable(ctx context.Context) bool {
+	if s.QRLogin != nil {
+		return s.QRLogin.Ensure(ctx) == nil
+	}
+	return s.Dump != nil && s.Dump.Reachable(ctx)
+}
+
+func (s *Service) KeepAliveAccount(ctx context.Context) (dumpclient.KeepAliveResult, error) {
+	if s.QRLogin != nil {
+		return s.QRLogin.KeepAlive(ctx)
+	}
+	return s.Dump.KeepAlive(ctx)
+}
+
+func (s *Service) DumpStatus(ctx context.Context) (dumpclient.Status, error) {
+	if s.QRLogin != nil {
+		return s.QRLogin.Status(ctx)
+	}
+	return s.Dump.Status(ctx)
+}
+
+func (s *Service) SelectLoginAccount(ctx context.Context, openid string) error {
+	if s.QRLogin != nil {
+		return s.QRLogin.SelectAccount(openid)
+	}
+	return s.Dump.SelectAccount(ctx, openid)
+}
+
+func (s *Service) DeleteLoginAccount(ctx context.Context, openid string) error {
+	if s.QRLogin != nil {
+		return s.QRLogin.DeleteAccount(openid)
+	}
+	return s.Dump.DeleteAccount(ctx, openid)
+}
 
 func (s *Service) MarkAccountChecked() int64 {
 	now := time.Now()
@@ -246,10 +335,18 @@ func normalizeQRImage(raw string) (image, kind, imageURL string) {
 }
 
 func (s *Service) LoginQRCreate(ctx context.Context) (map[string]any, error) {
-	if err := s.Dump.Ensure(ctx); err != nil {
+	if err := s.LoginEnsure(ctx); err != nil {
 		return nil, err
 	}
-	q, err := s.Dump.LoginQR(ctx)
+	var (
+		q   dumpclient.LoginQR
+		err error
+	)
+	if s.QRLogin != nil {
+		q, err = s.QRLogin.CreateQR(ctx)
+	} else {
+		q, err = s.Dump.LoginQR(ctx)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -272,7 +369,15 @@ func (s *Service) LoginQRCreate(ctx context.Context) (map[string]any, error) {
 }
 
 func (s *Service) LoginQRPoll(ctx context.Context, sid string) (map[string]any, error) {
-	r, err := s.Dump.CheckQR(ctx, sid)
+	var (
+		r   dumpclient.LoginCheck
+		err error
+	)
+	if s.QRLogin != nil {
+		r, err = s.QRLogin.CheckQR(ctx, sid)
+	} else {
+		r, err = s.Dump.CheckQR(ctx, sid)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -311,7 +416,7 @@ func (s *Service) LoginQRConfirm(ctx context.Context, sid string) (map[string]an
 	if cached != nil {
 		return cached, nil
 	}
-	st, err := s.Dump.Status(ctx)
+	st, err := s.DumpStatus(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -357,22 +462,22 @@ func (s *Service) loginStatusShell(selected string, err error) map[string]any {
 func (s *Service) LoginStatus(ctx context.Context) (map[string]any, error) {
 	values, _ := s.Config.Read()
 	selected := config.String(values, "selected_account")
-	if s.Dump == nil {
+	if s.QRLogin == nil && s.Dump == nil {
 		out := s.loginStatusShell(selected, errors.New("授权服务未初始化"))
 		out["login_service"] = map[string]any{"running": false, "healthy": false}
 		return out, nil
 	}
-	if err := s.Dump.Ensure(ctx); err != nil {
+	if err := s.LoginEnsure(ctx); err != nil {
 		out := s.loginStatusShell(selected, err)
 		out["login_service"] = map[string]any{"running": false, "healthy": false}
 		return out, nil
 	}
-	st, err := s.Dump.Status(ctx)
+	st, err := s.DumpStatus(ctx)
 	if err != nil {
 		out := s.loginStatusShell(selected, err)
 		out["login_service"] = map[string]any{
-			"url":     s.Dump.BaseURL(),
-			"running": s.Dump.Reachable(ctx),
+			"url":     s.LoginURL(),
+			"running": s.LoginReachable(ctx),
 			"healthy": false,
 		}
 		return out, nil
@@ -410,9 +515,9 @@ func (s *Service) LoginStatus(ctx context.Context) (map[string]any, error) {
 	out := s.loginStatusShell(selected, nil)
 	out["accounts"] = accounts
 	out["login_service"] = map[string]any{
-		"url":       s.Dump.BaseURL(),
-		"running":   s.Dump.Reachable(ctx),
-		"healthy":   s.Dump.Reachable(ctx),
+		"url":       s.LoginURL(),
+		"running":   s.LoginReachable(ctx),
+		"healthy":   s.LoginReachable(ctx),
 		"version":   st.Version,
 		"protocol":  st.Protocol,
 		"workspace": s.DumpWorkspace,
@@ -760,9 +865,47 @@ func (s *Service) markTwoHop(sessionID string, fn func(*twoHopSession)) {
 	s.twoHop[sessionID] = hop
 }
 
+func (s *Service) sessionActiveAppID(sessionID string) string {
+	s.mu.Lock()
+	hop, hasHop := s.twoHop[sessionID]
+	s.mu.Unlock()
+	if hasHop && hop.TargetActive && hop.RequestedAppID != "" {
+		return hop.RequestedAppID
+	}
+	for _, row := range s.Sessions() {
+		if id, _ := row["session_id"].(string); id == sessionID {
+			if active, _ := row["active_appid"].(string); active != "" {
+				return active
+			}
+			appid, _ := row["appid"].(string)
+			return appid
+		}
+	}
+	if hasHop {
+		if hop.TargetActive && hop.RequestedAppID != "" {
+			return hop.RequestedAppID
+		}
+		return hop.LauncherAppID
+	}
+	return ""
+}
+
 func (s *Service) SetSessionWindowHidden(sessionID string, hidden bool) error {
 	if !validSessionID(sessionID) {
 		return errors.New("session_id 无效")
+	}
+	if sh := s.sharedHost(); sh != nil && sh.IsSharedHostSession(sessionID) {
+		activeApp := s.sessionActiveAppID(sessionID)
+		handled, err := sh.SetAppWindowHidden(sessionID, activeApp, hidden)
+		if err != nil {
+			return err
+		}
+		if handled {
+			s.markTwoHop(sessionID, func(h *twoHopSession) {
+				h.TargetRevealed = !hidden
+			})
+			return nil
+		}
 	}
 	modePath := filepath.Join(os.TempDir(), "wmpf-window-mode-"+sessionID+".txt")
 	unhidePath := filepath.Join(os.TempDir(), "wmpf-unhide-"+sessionID+".flag")
@@ -799,9 +942,22 @@ func (s *Service) closeBridgeSession(sessionID, launcherAppID string) {
 }
 
 func (s *Service) finishTwoHopWindow(ctx context.Context, sid string, hop *twoHopSession) {
-	s.closeBridgeSession(sid, hop.LauncherAppID)
+	closedOnShared := false
+	if sh := s.sharedHost(); sh != nil && sh.IsSharedHostSession(sid) {
+		if handled, err := sh.CloseAppletOnHost(sid, hop.LauncherAppID); err == nil && handled {
+			closedOnShared = true
+		}
+	}
+	if !closedOnShared {
+		s.closeBridgeSession(sid, hop.LauncherAppID)
+	}
+	clearNativeJumpHookForSession(s.hostControlID(sid))
 	hop.TargetActive = true
 	hop.BridgeClosed = true
+	s.markTwoHop(sid, func(h *twoHopSession) {
+		h.TargetActive = true
+		h.BridgeClosed = true
+	})
 	if !hop.UserHideWindow {
 		timer := time.NewTimer(350 * time.Millisecond)
 		select {
@@ -885,6 +1041,13 @@ func (s *Service) Launch(ctx context.Context, target, entryPath string, seconds 
 		if s.BridgeAppID == "" || !app.AppID.MatchString(s.BridgeAppID) {
 			return nil, errors.New("未配置可用的跳板小程序 (bridge_appid)")
 		}
+		if sh := s.sharedHost(); sh != nil {
+			releaseJump, jerr := sh.AcquireBridgeJump(ctx, "")
+			if jerr != nil {
+				return nil, fmt.Errorf("等待二跳锁超时或取消: %w", jerr)
+			}
+			defer releaseJump()
+		}
 		if err := armNativeJumpHook(target); err != nil {
 			return nil, fmt.Errorf("二跳 hook 准备失败: %w", err)
 		}
@@ -905,15 +1068,36 @@ func (s *Service) Launch(ctx context.Context, target, entryPath string, seconds 
 		}
 		return ""
 	}
+	prepareTwoHopSession := func(sid string) {
+		if sid == "" {
+			return
+		}
+		s.rememberTwoHop(sid, hop)
+		_ = armNativeJumpHookForSession(sid, target)
+		if controlID := s.hostControlID(sid); controlID != "" && controlID != sid {
+			_ = armNativeJumpHookForSession(controlID, target)
+		}
+		if sh := s.sharedHost(); sh != nil && sh.IsSharedHostSession(sid) {
+			_ = sh.SetRoutePort(sid, target, 0)
+			_, _ = sh.SetAppWindowHidden(sid, target, true)
+		}
+	}
 	completeTwoHop := func(sid string) (any, error) {
 		s.logf("跳板调试桥已就绪，正在二跳切换至目标小程序 %s…", target)
 		if _, err := s.connect(ctx, s.sessionWebsocket(sid)); err != nil {
+			clearNativeJumpHookForSession(s.hostControlID(sid))
 			return annotateLaunch(s.freshSessionRow(sid), target, hop), err
 		}
+		if sh := s.sharedHost(); sh != nil && sh.IsSharedHostSession(sid) {
+			_ = sh.SetRoutePort(sid, target, 0)
+			_, _ = sh.SetAppWindowHidden(sid, target, true)
+		}
 		if err := s.directJump(ctx, target); err != nil {
+			clearNativeJumpHookForSession(s.hostControlID(sid))
 			return annotateLaunch(s.freshSessionRow(sid), target, hop), err
 		}
 		if err := s.waitTargetActive(ctx, sid, target); err != nil {
+			clearNativeJumpHookForSession(s.hostControlID(sid))
 			return annotateLaunch(s.freshSessionRow(sid), target, hop), err
 		}
 		s.finishTwoHopWindow(ctx, sid, &hop)
@@ -931,8 +1115,7 @@ func (s *Service) Launch(ctx context.Context, target, entryPath string, seconds 
 	}
 	sid := sessionID(result)
 	if twoHop {
-		s.rememberTwoHop(sid, hop)
-		_ = armNativeJumpHookForSession(sid, target)
+		prepareTwoHopSession(sid)
 	}
 
 	waiter, hasWaiter := s.Runtime.(interface {
@@ -980,8 +1163,7 @@ func (s *Service) Launch(ctx context.Context, target, entryPath string, seconds 
 	}
 	sid = sessionID(result)
 	if twoHop {
-		s.rememberTwoHop(sid, hop)
-		_ = armNativeJumpHookForSession(sid, target)
+		prepareTwoHopSession(sid)
 	}
 	ready, err = waitOnce(sid)
 	if err != nil {
@@ -1012,6 +1194,9 @@ func (s *Service) CloseSession(ctx context.Context, sid string) (any, error) {
 	_ = os.Remove(filepath.Join(os.TempDir(), "wmpf-window-mode-"+sid+".txt"))
 	_ = os.Remove(filepath.Join(os.TempDir(), "wmpf-close-bridge-"+sid+".txt"))
 	clearNativeJumpHookForSession(sid)
+	if controlID := s.hostControlID(sid); controlID != "" && controlID != sid {
+		clearNativeJumpHookForSession(controlID)
+	}
 
 	s.mu.Lock()
 	if s.manualClosed == nil {

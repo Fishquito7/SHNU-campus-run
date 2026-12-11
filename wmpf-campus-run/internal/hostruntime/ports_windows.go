@@ -3,6 +3,7 @@
 package hostruntime
 
 import (
+	"context"
 	"encoding/csv"
 	"fmt"
 	"os"
@@ -10,6 +11,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
+	"wmpfworkbench/internal/process"
 )
 
 func listenerOwner(port int) string {
@@ -37,7 +40,11 @@ func systemProcessExe(name string) string {
 }
 
 func netstatListenerPID(port int, executable string) string {
-	raw, err := exec.Command(executable, "-ano", "-p", "tcp").Output()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, executable, "-ano", "-p", "tcp")
+	process.Hide(cmd)
+	raw, err := cmd.Output()
 	if err != nil {
 		return ""
 	}
@@ -67,7 +74,11 @@ func parseListenerLine(line string, port int) (string, bool) {
 }
 
 func tasklistProcessName(pid, executable string) string {
-	raw, err := exec.Command(executable, "/fo", "csv", "/nh").Output()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, executable, "/fi", "PID eq "+pid, "/fo", "csv", "/nh")
+	process.Hide(cmd)
+	raw, err := cmd.Output()
 	if err != nil {
 		return ""
 	}

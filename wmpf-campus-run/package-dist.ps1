@@ -66,7 +66,7 @@ Write-Output '2/5 Running Go tests and building single-process SHNU-CampusRun.ex
 $ExeOut = Join-Path $BuildDir 'SHNU-CampusRun.exe'
 Push-Location $AppDir
 try {
-  go test ./internal/app ./internal/bundle ./internal/config ./internal/cdp ./internal/bridge ./internal/core
+  go test -count=1 ./internal/app ./internal/bundle ./internal/config ./internal/cdp ./internal/bridge ./internal/process ./internal/account ./internal/dumpclient ./internal/launch ./internal/hostruntime ./internal/qrlogin ./internal/core
   if ($LASTEXITCODE -ne 0) { throw "go test failed ($LASTEXITCODE)" }
   go build -trimpath -tags production -ldflags '-H windowsgui -s -w' -o $ExeOut ./cmd/shnu-campus-run
   if ($LASTEXITCODE -ne 0) { throw "go build failed ($LASTEXITCODE)" }

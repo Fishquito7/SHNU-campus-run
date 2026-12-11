@@ -33,7 +33,7 @@ var assets embed.FS
 
 const (
 	appTitle           = "SHNUCampusRun"
-	appVersion         = "2.0.2"
+	appVersion         = "2.0.3"
 	logSignatureWindow = 20 * time.Second
 )
 
@@ -203,7 +203,7 @@ func (b *Backend) Startup(ctx context.Context) {
 			b.logErr("授权服务自动启动", err, "")
 			return
 		}
-		b.logfAlways("授权服务已就绪（%s）", b.svc.Dump.BaseURL())
+		b.logfAlways("授权服务已就绪（%s）", b.svc.LoginURL())
 	}()
 }
 
@@ -219,8 +219,8 @@ func (b *Backend) Bootstrap() map[string]any {
 		"runtime_dir":    b.svc.Paths.Runtime,
 		"runtime_exists": desc["exe"],
 		"routes_dir":     b.routesDir,
-		"dump_url":       b.svc.Dump.BaseURL(),
-		"dump_reachable": b.svc.Dump.Reachable(b.ctx),
+		"dump_url":       b.svc.LoginURL(),
+		"dump_reachable": b.svc.LoginReachable(b.ctx),
 		"sessions":       b.svc.Sessions(),
 		"logs":           b.Logs(),
 		"bundle_ready":   ready,
@@ -234,8 +234,8 @@ func (b *Backend) RuntimeHealth() map[string]any {
 	ready, status, _ := b.bundleState()
 	return map[string]any{
 		"runtime_exists": desc["exe"],
-		"dump_url":       b.svc.Dump.BaseURL(),
-		"dump_reachable": b.svc.Dump.Reachable(b.ctx),
+		"dump_url":       b.svc.LoginURL(),
+		"dump_reachable": b.svc.LoginReachable(b.ctx),
 		"sessions":       b.svc.Sessions(),
 		"bundle_ready":   ready,
 		"bundle_status":  status,
@@ -257,8 +257,8 @@ func (b *Backend) StartLogin() (map[string]any, error) {
 		b.logErr("授权服务启动", err, "")
 		return map[string]any{"healthy": false, "error": err.Error()}, err
 	}
-	b.logfAlways("授权服务已就绪（%s）", b.svc.Dump.BaseURL())
-	return map[string]any{"healthy": true, "url": b.svc.Dump.BaseURL()}, nil
+	b.logfAlways("授权服务已就绪（%s）", b.svc.LoginURL())
+	return map[string]any{"healthy": true, "url": b.svc.LoginURL()}, nil
 }
 
 func (b *Backend) LoginStatus() (map[string]any, error) {
@@ -313,20 +313,20 @@ func (b *Backend) LoginStatus() (map[string]any, error) {
 }
 
 func (b *Backend) RefreshAccount() (map[string]any, error) {
-	if err := b.svc.Dump.Ensure(b.ctx); err != nil {
+	if err := b.svc.LoginEnsure(b.ctx); err != nil {
 		b.logErr("账号检查", err, "授权服务启动失败")
 		out := core.LoginDiagnosticMap(err)
 		out["ok"] = false
 		return out, nil
 	}
-	if _, err := b.svc.Dump.KeepAlive(b.ctx); err != nil {
+	if _, err := b.svc.KeepAliveAccount(b.ctx); err != nil {
 		diag := core.ClassifyLoginError(err)
 		b.logErr("账号保活", err, diag.Message)
 		out := core.LoginDiagnosticMap(err)
 		out["ok"] = false
 		return out, nil
 	}
-	st, err := b.svc.Dump.Status(b.ctx)
+	st, err := b.svc.DumpStatus(b.ctx)
 	if err != nil {
 		b.logErr("账号检查", err, "请确认授权服务可用")
 		out := core.LoginDiagnosticMap(err)
@@ -352,7 +352,7 @@ func (b *Backend) SelectAccount(openid string) error {
 	if openid == "" {
 		return fmt.Errorf("openid 不能为空")
 	}
-	if err := b.svc.Dump.SelectAccount(b.ctx, openid); err != nil {
+	if err := b.svc.SelectLoginAccount(b.ctx, openid); err != nil {
 		b.logErr("切换账号", err, "")
 		return err
 	}
@@ -370,7 +370,7 @@ func (b *Backend) DeleteAccount(openid string) (map[string]any, error) {
 	if openid == "" {
 		return map[string]any{"ok": false, "reason": "openid 不能为空"}, nil
 	}
-	if err := b.svc.Dump.DeleteAccount(b.ctx, openid); err != nil {
+	if err := b.svc.DeleteLoginAccount(b.ctx, openid); err != nil {
 		b.logErr("删除账号", err, "")
 		return nil, err
 	}

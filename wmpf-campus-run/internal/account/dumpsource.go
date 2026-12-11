@@ -8,9 +8,12 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 	"wmpfworkbench/internal/config"
 )
+
+var dumpTokensMu sync.Mutex
 
 // Dump account file: wxapkg-dump stores the full native iLink session
 // (credentials + login_buffer) in <remote-home>/account.json with schema=2.
@@ -27,6 +30,7 @@ type dumpAccountFile struct {
 			LaunchBuffer string `json:"launch_buffer"`
 			ExpireTime   int64  `json:"expire_time"`
 			UAL          struct {
+				Provider     string     `json:"provider,omitempty"`
 				AccessToken  string     `json:"access_token"`
 				OpenID       string     `json:"open_id"`
 				RefreshToken string     `json:"refresh_token"`
@@ -101,6 +105,9 @@ func copyDirectory(src, dst string) {
 	}
 	_ = os.MkdirAll(dst, 0700)
 	for _, entry := range entries {
+		if entry.Type()&os.ModeSymlink != 0 {
+			continue
+		}
 		from, to := filepath.Join(src, entry.Name()), filepath.Join(dst, entry.Name())
 		if entry.IsDir() {
 			copyDirectory(from, to)
@@ -110,14 +117,10 @@ func copyDirectory(src, dst string) {
 		if err != nil {
 			continue
 		}
-		mode := os.FileMode(0600)
-		if info, err := entry.Info(); err == nil {
-			mode = info.Mode().Perm()
-		}
 		if _, err := os.Stat(to); err == nil {
 			continue
 		}
-		_ = os.WriteFile(to, raw, mode)
+		_ = os.WriteFile(to, raw, 0600)
 	}
 }
 
@@ -125,7 +128,38 @@ func copyDirectory(src, dst string) {
 // exact shape account.Client.Session() expects, sourced from the sidecar's
 // account.json. No network/token is involved.
 func readDumpAccount(cfg *config.Store) (map[string]any, map[string]any, error) {
-	path := filepath.Join(dumpRemoteHome(), "account.json")
+	return readDumpAccountFile(filepath.Join(dumpRemoteHome(), "account.json"))
+}
+
+func safeAccountFilename(accountID string) (string, bool) {
+	id := strings.TrimSpace(accountID)
+	if id == "" || strings.ContainsAny(id, `/\:*?"<>|`) || strings.Contains(id, "..") {
+		return "", false
+	}
+	return id + ".json", true
+}
+
+func readDumpAccountFor(cfg *config.Store, accountID string) (map[string]any, map[string]any, error) {
+	id := strings.TrimSpace(accountID)
+	if id == "" {
+		return readDumpAccount(cfg)
+	}
+	if env, creds, err := readDumpAccount(cfg); err == nil {
+		if strings.TrimSpace(text(creds["openid"])) == id {
+			return env, creds, nil
+		}
+		if acc, ok := env["account"].(map[string]any); ok && strings.TrimSpace(text(acc["openid"])) == id {
+			return env, creds, nil
+		}
+	}
+	name, ok := safeAccountFilename(id)
+	if !ok {
+		return nil, nil, errors.New("账号标识不合法")
+	}
+	return readDumpAccountFile(filepath.Join(dumpRemoteHome(), "accounts", name))
+}
+
+func readDumpAccountFile(path string) (map[string]any, map[string]any, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil, nil, errors.New("授权账号文件不存在，请先扫码登录")
@@ -142,12 +176,21 @@ func readDumpAccount(cfg *config.Store) (map[string]any, map[string]any, error) 
 	if deviceKey == "" {
 		deviceKey = "default" // wxapkg-dump hardcodes this when minting the buffer
 	}
+	expiresAt := f.Account.Session.ExpireTime
+	if expiresAt <= 0 {
+		expiresAt = time.Now().Unix() + u.ExpiresIn
+	}
+	hostAppID := "wxd44977328b36e647"
+	if strings.EqualFold(strings.TrimSpace(u.Provider), "gameassist") {
+		hostAppID = "wxef99873dbfab493c"
+	}
 	creds := map[string]any{
 		"openid": u.OpenID, "accesstoken": u.AccessToken, "refreshtoken": u.RefreshToken,
-		"logintype": u.LoginType, "scope": strings.Trim(u.Scope, "\""), "appid": "wxd44977328b36e647",
+		"logintype": u.LoginType, "scope": strings.Trim(u.Scope, "\""), "appid": hostAppID,
 		"nickname": f.Account.NickName, "expires_in": u.ExpiresIn,
-		"expires_at": float64(time.Now().Unix() + u.ExpiresIn),
+		"expires_at": float64(expiresAt),
 		"device_key": deviceKey,
+		"provider":   u.Provider,
 	}
 	pairs := map[string]string{}
 	for _, kv := range u.Cookies {
@@ -208,7 +251,11 @@ func (c *Client) dumpRequest(path, method string) (any, error) {
 
 // dumpSession builds a Session directly from the sidecar account file.
 func (c *Client) dumpSession(ctx context.Context) (Session, error) {
-	env, creds, err := readDumpAccount(c.Config)
+	return c.dumpSessionFor(ctx, "")
+}
+
+func (c *Client) dumpSessionFor(ctx context.Context, accountID string) (Session, error) {
+	env, creds, err := readDumpAccountFor(c.Config, accountID)
 	if err != nil {
 		return Session{}, err
 	}
@@ -230,6 +277,9 @@ func (c *Client) dumpSession(ctx context.Context) (Session, error) {
 			chunks = append(chunks, k+"="+Percent(v))
 		}
 	}
+	if p := strings.TrimSpace(text(creds["provider"])); p != "" {
+		pairs["provider"] = p
+	}
 	return Session{Cookie: strings.Join(chunks, "; "), Pairs: pairs,
 		SDKToken: text(creds["accesstoken"]), SDKScope: text(creds["scope"]),
 		LoginBuffer: text(env["login_buffer"])}, nil
@@ -238,7 +288,37 @@ func (c *Client) dumpSession(ctx context.Context) (Session, error) {
 // PersistDumpTokens writes refreshed UAL credentials back to the active
 // sidecar account.json so the next process starts with the rotated tokens.
 func PersistDumpTokens(accessToken, refreshToken string) error {
-	path := filepath.Join(RemoteHome(), "account.json")
+	return PersistDumpTokensFor("", accessToken, refreshToken)
+}
+
+// PersistDumpTokensFor writes refreshed UAL credentials back to the active
+// account.json (if openID is empty or matches) and any matching per-account
+// file under <remote-home>/accounts/<openID>.json.
+func PersistDumpTokensFor(openID, accessToken, refreshToken string) error {
+	dumpTokensMu.Lock()
+	defer dumpTokensMu.Unlock()
+	activePath := filepath.Join(RemoteHome(), "account.json")
+	activeErr := persistDumpTokensAt(activePath, openID, accessToken, refreshToken)
+	if id := strings.TrimSpace(openID); id != "" {
+		if name, ok := safeAccountFilename(id); ok {
+			accPath := filepath.Join(RemoteHome(), "accounts", name)
+			if _, statErr := os.Stat(accPath); statErr == nil {
+				if err := persistDumpTokensAt(accPath, id, accessToken, refreshToken); err != nil && activeErr == nil {
+					activeErr = err
+				}
+			}
+		}
+	}
+	return activeErr
+}
+
+func persistDumpTokensAt(path, expectedOpenID, accessToken, refreshToken string) error {
+	lockCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	release, lockErr := config.AcquireLock(lockCtx, path+".lock")
+	cancel()
+	if lockErr == nil {
+		defer release()
+	}
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return err
@@ -250,6 +330,11 @@ func PersistDumpTokens(accessToken, refreshToken string) error {
 	acc, ok := root["account"].(map[string]any)
 	if !ok {
 		return errors.New("account.json 缺少 account 对象")
+	}
+	if expected := strings.TrimSpace(expectedOpenID); expected != "" {
+		if fileOpenID, _ := acc["openid"].(string); fileOpenID != "" && fileOpenID != expected {
+			return nil
+		}
 	}
 	session, ok := acc["session"].(map[string]any)
 	if !ok {
@@ -308,13 +393,13 @@ func PersistDumpTokens(accessToken, refreshToken string) error {
 		os.Remove(tmpName)
 		return err
 	}
-	if err := os.Remove(path); err != nil {
-		os.Remove(tmpName)
-		return err
+	var renameErr error
+	for i := 0; i < 5; i++ {
+		if renameErr = os.Rename(tmpName, path); renameErr == nil {
+			return nil
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
-	if err := os.Rename(tmpName, path); err != nil {
-		os.Remove(tmpName)
-		return err
-	}
-	return nil
+	os.Remove(tmpName)
+	return renameErr
 }

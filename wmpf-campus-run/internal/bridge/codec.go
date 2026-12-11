@@ -12,7 +12,11 @@ import (
 	"io"
 )
 
-const MaxFrame = 64 << 20
+const (
+	MaxFrame      = 64 << 20
+	maxFields     = 4096
+	maxDiagFields = 32
+)
 
 type Frame struct {
 	Sequence  uint64
@@ -68,6 +72,9 @@ func fields(raw []byte) ([]field, error) {
 		default:
 			return nil, errors.New("unsupported protobuf wire type")
 		}
+		if len(result) >= maxFields {
+			return nil, errors.New("too many protobuf fields")
+		}
 		result = append(result, f)
 	}
 	return result, nil
@@ -121,7 +128,9 @@ func Decode(raw []byte) (Frame, error) {
 	}
 	var compression, original uint64
 	for _, v := range values {
-		f.Outer = append(f.Outer, fmt.Sprintf("%d:%d:%d", v.number, v.wire, len(v.data)))
+		if len(f.Outer) < maxDiagFields {
+			f.Outer = append(f.Outer, fmt.Sprintf("%d:%d:%d", v.number, v.wire, len(v.data)))
+		}
 		switch v.number {
 		case 1:
 			f.Sequence = v.value
@@ -136,6 +145,9 @@ func Decode(raw []byte) (Frame, error) {
 		}
 	}
 	if compression&1 != 0 {
+		if original > MaxFrame {
+			return f, errors.New("inflated frame too large")
+		}
 		zr, err := zlib.NewReader(bytes.NewReader(f.Data))
 		if err != nil {
 			return f, err
@@ -145,7 +157,7 @@ func Decode(raw []byte) (Frame, error) {
 		if err != nil {
 			return f, err
 		}
-		if len(decoded) > MaxFrame || original > MaxFrame {
+		if len(decoded) > MaxFrame {
 			return f, errors.New("inflated frame too large")
 		}
 		if original != 0 && original != uint64(len(decoded)) {
@@ -160,7 +172,9 @@ func Decode(raw []byte) (Frame, error) {
 			return f, err
 		}
 		for _, v := range inner {
-			f.Fields = append(f.Fields, fmt.Sprintf("%d:%d:%d", v.number, v.wire, len(v.data)))
+			if len(f.Fields) < maxDiagFields {
+				f.Fields = append(f.Fields, fmt.Sprintf("%d:%d:%d", v.number, v.wire, len(v.data)))
+			}
 			if v.number == 2 {
 				f.Payload = string(v.data)
 			}
@@ -174,7 +188,9 @@ func Decode(raw []byte) (Frame, error) {
 			return f, err
 		}
 		for _, v := range inner {
-			f.Fields = append(f.Fields, fmt.Sprintf("%d:%d:%d", v.number, v.wire, len(v.data)))
+			if len(f.Fields) < maxDiagFields {
+				f.Fields = append(f.Fields, fmt.Sprintf("%d:%d:%d", v.number, v.wire, len(v.data)))
+			}
 			if v.number == 1 {
 				f.JsContext = string(v.data)
 			}

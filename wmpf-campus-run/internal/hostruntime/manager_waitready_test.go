@@ -294,3 +294,48 @@ func TestWaitReadyReportsMinusTenAsLoginRequired(t *testing.T) {
 		t.Fatalf("failure must keep the original code: %v", failure)
 	}
 }
+
+func TestFailReadyCancelsSessionContext(t *testing.T) {
+	m, s := waitReadySession("wx1644df8e4fe6f725")
+	ctx, cancel := context.WithCancel(context.Background())
+	s.ctx = ctx
+	s.cancel = cancel
+	s.done = make(chan struct{})
+
+	m.failReady(s, "watchdog", "timed out waiting for setup")
+	select {
+	case <-ctx.Done():
+	default:
+		t.Fatal("failReady must cancel session context so bridge/worker tear down promptly")
+	}
+	if s.state != "error" {
+		t.Fatalf("state=%s, want error", s.state)
+	}
+	if !holdsResources(s) {
+		t.Fatal("failed session must still be treated as holding resources until done closes")
+	}
+
+	// CloseSession must wait for done while preserving the "error" state.
+	closedCh := make(chan map[string]any, 1)
+	go func() {
+		res, err := m.CloseSession(context.Background(), s.id)
+		if err != nil {
+			t.Errorf("CloseSession failed: %v", err)
+			return
+		}
+		closedCh <- res.(map[string]any)
+	}()
+	select {
+	case <-closedCh:
+		t.Fatal("CloseSession returned before s.done closed")
+	case <-time.After(30 * time.Millisecond):
+	}
+	close(s.done)
+	row := <-closedCh
+	if row["state"] != "error" || row["ok"] != true {
+		t.Fatalf("CloseSession did not preserve error state: %#v", row)
+	}
+	if holdsResources(s) {
+		t.Fatal("session must release resources once done is closed")
+	}
+}

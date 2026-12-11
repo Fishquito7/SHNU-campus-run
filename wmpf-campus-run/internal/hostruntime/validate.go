@@ -71,12 +71,29 @@ var runtimeInspectionCache struct {
 // or mismatched files at once. It never stops at the first bad file. A
 // successful result is cached for 10 minutes keyed by path/size/mtime so each
 // launch does not re-hash the full 386MB runtime.
+func cloneRuntimeInspection(in RuntimeInspection) RuntimeInspection {
+	out := in
+	if in.Checks != nil {
+		out.Checks = append([]RuntimeFileCheck(nil), in.Checks...)
+	}
+	if in.Missing != nil {
+		out.Missing = append([]string(nil), in.Missing...)
+	}
+	if in.Mismatched != nil {
+		out.Mismatched = append([]string(nil), in.Mismatched...)
+	}
+	return out
+}
+
 func InspectRuntime(ctx context.Context, root string) RuntimeInspection {
+	if err := ctx.Err(); err != nil {
+		return inspectRuntimeUncached(ctx, root)
+	}
 	key, stampErr := runtimeInspectionKey(root)
 	if stampErr == nil {
 		runtimeInspectionCache.Lock()
 		if runtimeInspectionCache.key == key && time.Since(runtimeInspectionCache.at) < runtimeInspectionCacheTTL {
-			result := runtimeInspectionCache.inspection
+			result := cloneRuntimeInspection(runtimeInspectionCache.inspection)
 			runtimeInspectionCache.Unlock()
 			return result
 		}
@@ -84,11 +101,13 @@ func InspectRuntime(ctx context.Context, root string) RuntimeInspection {
 	}
 	result := inspectRuntimeUncached(ctx, root)
 	if result.OK && stampErr == nil {
-		runtimeInspectionCache.Lock()
-		runtimeInspectionCache.key = key
-		runtimeInspectionCache.at = time.Now()
-		runtimeInspectionCache.inspection = result
-		runtimeInspectionCache.Unlock()
+		if postKey, postErr := runtimeInspectionKey(root); postErr == nil && postKey == key {
+			runtimeInspectionCache.Lock()
+			runtimeInspectionCache.key = key
+			runtimeInspectionCache.at = time.Now()
+			runtimeInspectionCache.inspection = cloneRuntimeInspection(result)
+			runtimeInspectionCache.Unlock()
+		}
 	}
 	return result
 }

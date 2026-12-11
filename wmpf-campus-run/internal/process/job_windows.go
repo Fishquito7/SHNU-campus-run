@@ -34,10 +34,17 @@ func (j *job) assign(p *os.Process) error {
 	defer windows.CloseHandle(h)
 	return windows.AssignProcessToJobObject(j.handle, h)
 }
-func (j *job) close() { windows.CloseHandle(j.handle) }
+func (j *job) close() {
+	_ = windows.TerminateJobObject(j.handle, 0)
+	_ = windows.CloseHandle(j.handle)
+}
 
 // Hide prevents a console window for child processes such as the observer,
 // the native host, the login service and the offline wxapkg worker.
 func Hide(cmd *exec.Cmd) {
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
+	if cmd.SysProcAttr == nil {
+		cmd.SysProcAttr = &syscall.SysProcAttr{}
+	}
+	cmd.SysProcAttr.HideWindow = true
+	cmd.SysProcAttr.CreationFlags |= windows.CREATE_NO_WINDOW
 }

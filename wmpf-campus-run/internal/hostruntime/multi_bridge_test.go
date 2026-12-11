@@ -73,3 +73,66 @@ func TestAllocateMultipleSessionPortsAndSlots(t *testing.T) {
 		t.Fatalf("expected freed slot 0 to be reused, got slot=%d dir=%s", slot2, dir2)
 	}
 }
+
+func TestAllocateKeepsReservingPortsWhileErrorSessionTeardownRuns(t *testing.T) {
+	root := t.TempDir()
+	p, _ := app.Resolve(root)
+	if err := os.MkdirAll(p.Data, 0700); err != nil {
+		t.Fatal(err)
+	}
+	m := New(p, config.New(filepath.Join(root, "config.json")), nil)
+	m.TargetAddress = "127.0.0.1:49521"
+	m.CDPAddress = "127.0.0.1:52100"
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	done := make(chan struct{})
+	m.rows["s-err"] = &session{
+		id: "s-err", state: "error", profileSlot: 0,
+		targetPort: 49521, cdpPort: 52100, done: done,
+	}
+
+	// While done is still open, port 49521/52100 and slot 0 must stay reserved.
+	_, tPort, err := m.allocateBridgeAddressLocked(m.TargetAddress, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, cPort, err := m.allocateBridgeAddressLocked(m.CDPAddress, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tPort == 49521 || cPort == 52100 {
+		t.Fatalf("reused ports of tearing-down error session: target=%d cdp=%d", tPort, cPort)
+	}
+	slot, _, rel, err := m.allocateSlotLocked(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	rel()
+	if slot == 0 {
+		t.Fatalf("reused slot 0 of tearing-down error session")
+	}
+
+	// Once done closes, port 49521/52100 and slot 0 become reusable.
+	close(done)
+	_, tPort2, err := m.allocateBridgeAddressLocked(m.TargetAddress, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, cPort2, err := m.allocateBridgeAddressLocked(m.CDPAddress, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tPort2 != 49521 || cPort2 != 52100 {
+		t.Fatalf("expected freed ports 49521/52100 after done closed, got %d/%d", tPort2, cPort2)
+	}
+	slot2, _, rel2, err := m.allocateSlotLocked(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	rel2()
+	if slot2 != 0 {
+		t.Fatalf("expected freed slot 0 after done closed, got %d", slot2)
+	}
+}

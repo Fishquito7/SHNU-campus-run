@@ -15,25 +15,76 @@ import (
 	"fmt"
 	"io"
 	"math/big"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"wmpfworkbench/internal/account"
 	"wmpfworkbench/internal/app"
 )
 
+type refreshFlight struct {
+	done    chan struct{}
+	access  string
+	refresh string
+	err     error
+}
+
+type recentRefresh struct {
+	fromAccess string
+	access     string
+	refresh    string
+	at         time.Time
+}
+
+type cachedListing struct {
+	row Listing
+	at  time.Time
+}
+
+type listingFlight struct {
+	done chan struct{}
+	row  Listing
+	err  error
+}
+
+const listingCacheTTL = 10 * time.Minute
+
 type Client struct {
-	Session  func(context.Context) (account.Session, error)
-	HTTP     *http.Client
-	Endpoint string
+	Session         func(context.Context) (account.Session, error)
+	HTTP            *http.Client
+	Endpoint        string
+	refreshMu       sync.Mutex
+	refreshInFlight map[string]*refreshFlight
+	recentRefreshes map[string]recentRefresh
+	listingMu       sync.Mutex
+	listingCache    map[string]cachedListing
+	listingInFlight map[string]*listingFlight
+}
+
+func newLaunchHTTPClient() *http.Client {
+	dialer := &net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}
+	return &http.Client{
+		Transport: &http.Transport{
+			Proxy:                 nil,
+			DialContext:           dialer.DialContext,
+			TLSHandshakeTimeout:   5 * time.Second,
+			ResponseHeaderTimeout: 10 * time.Second,
+			IdleConnTimeout:       30 * time.Second,
+			ForceAttemptHTTP2:     false,
+		},
+		Timeout:       14 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
 }
 
 func New(a *account.Client) *Client {
-	c := &Client{HTTP: account.HTTPClient(25 * time.Second), Endpoint: "https://yybadaccess.3g.qq.com"}
+	c := &Client{HTTP: newLaunchHTTPClient(), Endpoint: "https://yybadaccess.3g.qq.com"}
 	if a != nil {
 		c.Session = a.Session
 	}
@@ -52,11 +103,23 @@ func field(num uint64, value []byte) []byte {
 	out = binary.AppendUvarint(out, uint64(len(value)))
 	return append(out, value...)
 }
+const (
+	hostAppIDAppStore   = "wxd44977328b36e647"
+	hostAppIDGameAssist = "wxef99873dbfab493c"
+)
+
 func BuildConfig(id string, encrypted map[string]any) ([]byte, []byte, error) {
+	return BuildConfigForHost(id, hostAppIDAppStore, encrypted)
+}
+
+func BuildConfigForHost(id, hostAppID string, encrypted map[string]any) ([]byte, []byte, error) {
 	if !app.AppID.MatchString(id) {
 		return nil, nil, errors.New("invalid appid")
 	}
-	f27 := field(1, []byte("wxd44977328b36e647"))
+	if strings.TrimSpace(hostAppID) == "" {
+		hostAppID = hostAppIDAppStore
+	}
+	f27 := field(1, []byte(hostAppID))
 	for i, key := range []string{"iv", "data", "timestamp", "authtag"} {
 		v, ok := encrypted[key].(string)
 		if !ok || v == "" || len(v) > 4<<20 {
@@ -77,35 +140,43 @@ func (c *Client) post(ctx context.Context, session account.Session, path string,
 		return nil, errors.New("启动参数编码失败")
 	}
 	raw := bytes.TrimSuffix(body.Bytes(), []byte{'\n'})
-	req, err := http.NewRequestWithContext(ctx, "POST", c.Endpoint+path, bytes.NewReader(raw))
-	if err != nil {
-		return nil, errors.New("启动请求地址无效")
-	}
-	ts := strconv.FormatInt(time.Now().UnixMilli(), 10)
-	nonce, err := rand.Int(rand.Reader, big.NewInt(10000))
-	if err != nil {
-		return nil, errors.New("请求随机数生成失败")
-	}
-	var requestID [8]byte
-	if _, err = rand.Read(requestID[:]); err != nil {
-		return nil, errors.New("请求标识生成失败")
-	}
-	for key, val := range map[string]string{"Content-Type": "application/json", "Cookie": session.Cookie, "User-Agent": "Mozilla/5.0", "Origin": "https://pc.yyb.qq.com", "Referer": "https://pc.yyb.qq.com/", "Ual-Access-Guid": session.Pairs["guid"], "Ual-Access-Openid": session.Pairs["openid"], "Ual-Access-Businessid": business, "Ual-Access-Timestamp": ts, "Ual-Access-Nonce": nonce.String(), "Ual-Access-Requestid": hex.EncodeToString(requestID[:])} {
-		req.Header.Set(key, val)
-	}
-	if key != "" {
-		hash := md5.Sum([]byte(string(raw) + ts + salt + key + nonce.String()))
-		req.Header.Set("Ual-Access-Signature", hex.EncodeToString(hash[:]))
-	}
 	// The app-store endpoints are slow and flaky (observed 8-17s per call, with
-	// occasional timeouts). Retry transport failures and 5xx with a fresh body
-	// and nonce — a timeout must not fail the whole launch. Business errors
+	// occasional timeouts/EOF on stale keep-alive sockets). Retry transport
+	// failures and 5xx with a fresh request, nonce, and closed connection — a
+	// transient EOF/timeout must not fail the whole launch. Business errors
 	// (4xx / non-zero code) are returned immediately: retrying them is useless.
 	var res *http.Response
-	for attempt := 0; attempt < 3; attempt++ {
+	var err error
+	const maxAttempts = 4
+	backoffs := []time.Duration{250 * time.Millisecond, 500 * time.Millisecond, 800 * time.Millisecond}
+	for attempt := 0; attempt < maxAttempts; attempt++ {
+		req, rerr := http.NewRequestWithContext(ctx, "POST", c.Endpoint+path, bytes.NewReader(raw))
+		if rerr != nil {
+			return nil, errors.New("启动请求地址无效")
+		}
+		req.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(raw)), nil }
 		if attempt > 0 {
-			req.Body = io.NopCloser(bytes.NewReader(raw))
-			req.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(raw)), nil }
+			req.Close = true
+		}
+		ts := strconv.FormatInt(time.Now().UnixMilli(), 10)
+		nonce, nerr := rand.Int(rand.Reader, big.NewInt(10000))
+		if nerr != nil {
+			return nil, errors.New("请求随机数生成失败")
+		}
+		var requestID [8]byte
+		if _, nerr = rand.Read(requestID[:]); nerr != nil {
+			return nil, errors.New("请求标识生成失败")
+		}
+		origin, referer := "https://pc.yyb.qq.com", "https://pc.yyb.qq.com/"
+		if strings.HasPrefix(strings.ToLower(business), "syzs") {
+			origin, referer = "https://pc.syzs.qq.com", "https://pc.syzs.qq.com/"
+		}
+		for hk, hv := range map[string]string{"Content-Type": "application/json", "Cookie": session.Cookie, "User-Agent": "Mozilla/5.0", "Origin": origin, "Referer": referer, "Ual-Access-Guid": session.Pairs["guid"], "Ual-Access-Openid": session.Pairs["openid"], "Ual-Access-Businessid": business, "Ual-Access-Timestamp": ts, "Ual-Access-Nonce": nonce.String(), "Ual-Access-Requestid": hex.EncodeToString(requestID[:])} {
+			req.Header.Set(hk, hv)
+		}
+		if key != "" {
+			hash := md5.Sum([]byte(string(raw) + ts + salt + key + nonce.String()))
+			req.Header.Set("Ual-Access-Signature", hex.EncodeToString(hash[:]))
 		}
 		res, err = c.HTTP.Do(req)
 		if err == nil && res.StatusCode < 500 {
@@ -114,16 +185,17 @@ func (c *Client) post(ctx context.Context, session account.Session, path string,
 		if res != nil {
 			res.Body.Close()
 		}
-		if attempt == 2 {
+		if attempt == maxAttempts-1 {
 			if err != nil {
-				return nil, fmt.Errorf("启动服务连接失败或请求超时（重试3次）: %w", err)
+				return nil, fmt.Errorf("启动服务连接失败或请求超时（重试%d次）: %w", maxAttempts, err)
 			}
-			return nil, fmt.Errorf("启动服务 HTTP %d（重试3次）", res.StatusCode)
+			return nil, fmt.Errorf("启动服务 HTTP %d（重试%d次）", res.StatusCode, maxAttempts)
 		}
+		wait := backoffs[min(attempt, len(backoffs)-1)]
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()
-		case <-time.After(time.Duration(attempt+1) * 500 * time.Millisecond):
+		case <-time.After(wait):
 		}
 	}
 	defer res.Body.Close()
@@ -154,24 +226,119 @@ func (c *Client) post(ctx context.Context, session account.Session, path string,
 }
 
 func (c *Client) refreshAndApply(ctx context.Context, session *account.Session) error {
-	access, refresh, err := c.refreshAccessToken(ctx, *session)
+	if session == nil {
+		return errors.New("账号会话为空")
+	}
+	if session.Pairs == nil {
+		session.Pairs = map[string]string{}
+	}
+	key := strings.TrimSpace(session.Pairs["openid"])
+	if key == "" {
+		key = "default"
+	}
+	oldAccess := session.SDKToken
+
+	c.refreshMu.Lock()
+	if c.refreshInFlight == nil {
+		c.refreshInFlight = map[string]*refreshFlight{}
+	}
+	if c.recentRefreshes == nil {
+		c.recentRefreshes = map[string]recentRefresh{}
+	}
+	// If another concurrent launch just rotated this exact expired access_token
+	// within the last 60s, reuse the rotated credentials instead of calling
+	// pcyyb_refresh_token again with the already-rotated refresh_token.
+	if rec, ok := c.recentRefreshes[key]; ok && oldAccess != "" && rec.fromAccess == oldAccess && time.Since(rec.at) < 60*time.Second {
+		c.refreshMu.Unlock()
+		applyRefreshedTokens(session, rec.access, rec.refresh)
+		return nil
+	}
+	if flight, ok := c.refreshInFlight[key]; ok {
+		c.refreshMu.Unlock()
+		select {
+		case <-flight.done:
+			if flight.err != nil {
+				return flight.err
+			}
+			applyRefreshedTokens(session, flight.access, flight.refresh)
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	flight := &refreshFlight{done: make(chan struct{})}
+	c.refreshInFlight[key] = flight
+	snapshot := *session
+	c.refreshMu.Unlock()
+
+	// Run the upstream refresh under a detached timeout so cancelling one
+	// waiter does not abort the shared refresh for peer launches.
+	refreshCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	access, refresh, err := c.refreshAccessToken(refreshCtx, snapshot)
+	cancel()
+	if err == nil {
+		if perr := account.PersistDumpTokensFor(snapshot.Pairs["openid"], access, refresh); perr != nil && !errors.Is(perr, os.ErrNotExist) {
+			err = perr
+		}
+	}
+
+	c.refreshMu.Lock()
+	flight.access = access
+	flight.refresh = refresh
+	flight.err = err
+	if err == nil {
+		c.recentRefreshes[key] = recentRefresh{
+			fromAccess: oldAccess,
+			access:     access,
+			refresh:    refresh,
+			at:         time.Now(),
+		}
+	}
+	delete(c.refreshInFlight, key)
+	close(flight.done)
+	c.refreshMu.Unlock()
+
 	if err != nil {
 		return err
 	}
-	session.SDKToken = access
-	session.Pairs["refreshtoken"] = refresh
-	session.Cookie = replaceCookieValue(session.Cookie, "accesstoken", access)
-	return account.PersistDumpTokens(access, refresh)
+	applyRefreshedTokens(session, access, refresh)
+	return nil
 }
 
-// refreshAccessToken renews an expired UAL access_token via the signed
-// /pc_yyb/pcyyb_refresh_token endpoint. It returns both rotated tokens; the
-// caller persists them so the next process does not have to refresh again.
+func applyRefreshedTokens(session *account.Session, access, refresh string) {
+	if session.Pairs == nil {
+		session.Pairs = map[string]string{}
+	}
+	session.SDKToken = access
+	session.Pairs["accesstoken"] = access
+	session.Pairs["refreshtoken"] = refresh
+	session.Cookie = replaceCookieValue(session.Cookie, "accesstoken", access)
+	session.Cookie = replaceCookieValue(session.Cookie, "refreshtoken", refresh)
+}
+
+// refreshAccessToken renews an expired UAL access_token via the provider's
+// signed refresh endpoint (/v3/syzs_refresh_token for GameAssist with -109
+// fallback to /v3/syzs_check_login, or /pc_yyb/pcyyb_refresh_token for legacy
+// AppMarket accounts). It returns both rotated tokens; the caller persists them.
 func (c *Client) refreshAccessToken(ctx context.Context, session account.Session) (string, string, error) {
 	openID := session.Pairs["openid"]
 	refresh := session.Pairs["refreshtoken"]
 	if refresh == "" {
 		return "", "", errors.New("PCSDK refresh token 缺失")
+	}
+	if strings.EqualFold(strings.TrimSpace(session.Pairs["provider"]), "gameassist") {
+		access, nextRefresh, code, err := c.refreshGameAssistEndpoint(ctx, "/v3/syzs_refresh_token", session)
+		if err == nil {
+			return access, nextRefresh, nil
+		}
+		if code == -109 && ctx.Err() == nil {
+			a2, r2, _, err2 := c.refreshGameAssistEndpoint(ctx, "/v3/syzs_check_login", session)
+			if err2 == nil {
+				return a2, r2, nil
+			}
+			return "", "", fmt.Errorf("%w; syzs_check_login: %w", err, err2)
+		}
+		return "", "", err
 	}
 	payload := map[string]any{"userInfo": map[string]any{
 		"openId": openID, "refreshToken": refresh,
@@ -195,7 +362,7 @@ func (c *Client) refreshAccessToken(ctx context.Context, session account.Session
 		return "", "", err
 	}
 	// Same salt/key as other signed Ual-Access requests.
-	hash := md5.Sum([]byte(string(raw) + ts + "df683a7f1c814b4f" + "84e752c66ed95c057" + nonce))
+	hash := md5.Sum([]byte(string(raw) + ts + "df683a7f1c814b4f" + "84e752c6ed95c057" + nonce))
 	req, err := http.NewRequestWithContext(ctx, "POST", c.Endpoint+"/pc_yyb/pcyyb_refresh_token", bytes.NewReader(raw))
 	if err != nil {
 		return "", "", err
@@ -221,13 +388,19 @@ func (c *Client) refreshAccessToken(ctx context.Context, session account.Session
 		return "", "", fmt.Errorf("刷新请求失败: %w", err)
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return "", "", fmt.Errorf("刷新请求返回 HTTP %d", resp.StatusCode)
+	}
 	newToken := ""
 	for _, ck := range resp.Cookies() {
 		if strings.EqualFold(ck.Name, "accesstoken") && ck.Value != "" {
 			newToken = ck.Value
 		}
 	}
-	data, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	data, readErr := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if readErr != nil {
+		return "", "", fmt.Errorf("读取刷新响应失败: %w", readErr)
+	}
 	var answer struct {
 		Ret      int    `json:"ret"`
 		Code     int    `json:"code"`
@@ -239,7 +412,7 @@ func (c *Client) refreshAccessToken(ctx context.Context, session account.Session
 		} `json:"user_info"`
 	}
 	if json.Unmarshal(data, &answer) != nil {
-		return "", "", fmt.Errorf("刷新响应无效: %s", string(data))
+		return "", "", fmt.Errorf("刷新响应无效（HTTP %d）", resp.StatusCode)
 	}
 	if answer.Ret != 0 || answer.Code != 0 {
 		return "", "", fmt.Errorf("access_token 刷新被拒 (ret=%d, code=%d, msg=%s)", answer.Ret, answer.Code, answer.Msg)
@@ -252,14 +425,116 @@ func (c *Client) refreshAccessToken(ctx context.Context, session account.Session
 		for _, ck := range resp.Cookies() {
 			cookies = append(cookies, ck.Name)
 		}
-		return "", "", fmt.Errorf("刷新响应未返回新 access_token (ret=%d code=%d cookies=%v body=%.400s)",
-			answer.Ret, answer.Code, cookies, string(data))
+		return "", "", fmt.Errorf("刷新响应未返回新 access_token (ret=%d code=%d cookies=%v)",
+			answer.Ret, answer.Code, cookies)
 	}
 	nextRefresh := answer.UserInfo.RefreshToken
 	if nextRefresh == "" {
 		nextRefresh = refresh
 	}
 	return newToken, nextRefresh, nil
+}
+
+func (c *Client) refreshGameAssistEndpoint(ctx context.Context, path string, session account.Session) (string, string, int, error) {
+	openID := session.Pairs["openid"]
+	refresh := session.Pairs["refreshtoken"]
+	loginType := strings.ToUpper(strings.TrimSpace(session.Pairs["logintype"]))
+	if loginType == "" {
+		loginType = "WX"
+	}
+	payload := map[string]any{"userInfo": map[string]any{
+		"openId": openID, "refreshToken": refresh,
+		"accessToken": session.SDKToken, "loginType": loginType,
+	}}
+	var body bytes.Buffer
+	enc := json.NewEncoder(&body)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(payload); err != nil {
+		return "", "", 0, errors.New("刷新请求编码失败")
+	}
+	raw := bytes.TrimSuffix(body.Bytes(), []byte{'\n'})
+	ts := strconv.FormatInt(time.Now().UnixMilli(), 10)
+	nonceBig, err := rand.Int(rand.Reader, big.NewInt(10000))
+	if err != nil {
+		return "", "", 0, err
+	}
+	nonce := nonceBig.String()
+	hash := md5.Sum([]byte(string(raw) + ts + "syzslogin" + nonce))
+	req, err := http.NewRequestWithContext(ctx, "POST", c.Endpoint+path, bytes.NewReader(raw))
+	if err != nil {
+		return "", "", 0, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("User-Agent", "Mozilla/5.0")
+	req.Header.Set("Ual-Access-Businessid", "syzslogin")
+	req.Header.Set("Ual-Access-Timestamp", ts)
+	req.Header.Set("Ual-Access-Nonce", nonce)
+	req.Header.Set("Ual-Access-Signature", hex.EncodeToString(hash[:]))
+
+	resp, err := c.HTTP.Do(req)
+	if err != nil {
+		return "", "", 0, fmt.Errorf("刷新请求失败: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return "", "", 0, fmt.Errorf("刷新请求返回 HTTP %d", resp.StatusCode)
+	}
+	cookieToken := ""
+	cookieRefresh := ""
+	for _, ck := range resp.Cookies() {
+		switch strings.ToLower(ck.Name) {
+		case "accesstoken":
+			if ck.Value != "" {
+				cookieToken = ck.Value
+			}
+		case "refreshtoken":
+			if ck.Value != "" {
+				cookieRefresh = ck.Value
+			}
+		}
+	}
+	data, readErr := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if readErr != nil {
+		return "", "", 0, fmt.Errorf("读取刷新响应失败: %w", readErr)
+	}
+	var root map[string]any
+	if json.Unmarshal(data, &root) != nil || root == nil {
+		return "", "", 0, fmt.Errorf("刷新响应无效（HTTP %d）", resp.StatusCode)
+	}
+	ret := integer(root["ret"])
+	code := integer(root["code"])
+	if ret != 0 || code != 0 {
+		return "", "", code, fmt.Errorf("access_token 刷新被拒 (ret=%d, code=%d, msg=%s)", ret, code, text(root["msg"]))
+	}
+	info := object(root["userInfo"])
+	if info == nil {
+		info = object(root["user_info"])
+	}
+	newToken := text(info["accessToken"])
+	if newToken == "" {
+		newToken = text(info["access_token"])
+	}
+	if newToken == "" {
+		newToken = cookieToken
+	}
+	if newToken == "" && info != nil {
+		// Official syzs refresh keeps the same token while extending expiry.
+		newToken = session.SDKToken
+	}
+	if newToken == "" {
+		return "", "", 0, errors.New("刷新响应未返回新 access_token")
+	}
+	nextRefresh := text(info["refreshToken"])
+	if nextRefresh == "" {
+		nextRefresh = text(info["refresh_token"])
+	}
+	if nextRefresh == "" {
+		nextRefresh = cookieRefresh
+	}
+	if nextRefresh == "" {
+		nextRefresh = refresh
+	}
+	return newToken, nextRefresh, 0, nil
 }
 
 // mintBuffer calls the one-time buffer endpoint with the given access token.
@@ -270,20 +545,39 @@ func (c *Client) mintBuffer(ctx context.Context, session account.Session, access
 	if deviceKey == "" {
 		deviceKey = "default"
 	}
+	path := "/pc_yyb_auth/pcyyb_get_wx_login_buffer_auth"
+	business := "pc_yyb_auth"
+	signKey := "wgrdg373hy26ww2"
+	var unionID any = nil
+	userID := deviceKey
+	if strings.EqualFold(strings.TrimSpace(session.Pairs["provider"]), "gameassist") {
+		path = "/v3/syzs_get_wx_login_buffer_auth"
+		business = "syzslogin_auth"
+		signKey = "b33c215aeed11ecafdd81f1aaafee732"
+		if oid := strings.TrimSpace(session.Pairs["openid"]); oid != "" {
+			unionID = oid
+			userID = oid
+		}
+	}
 	payload := map[string]any{"extInfo": map[string]any{"listS": map[string]any{
-		"unionid":      map[string]any{"value": []any{nil}},
-		"user_id":      map[string]any{"value": []string{deviceKey}},
+		"unionid":      map[string]any{"value": []any{unionID}},
+		"user_id":      map[string]any{"value": []string{userID}},
 		"access_token": map[string]any{"value": []string{accessToken}},
 	}, "listI": map[string]any{"user_type": map[string]any{"value": []int{1}}}}}
-	res, err := c.post(ctx, session, "/pc_yyb_auth/pcyyb_get_wx_login_buffer_auth", payload, "pc_yyb_auth", "wgrdg373hy26ww2", "")
+	res, err := c.post(ctx, session, path, payload, business, signKey, "")
 	if err != nil {
 		return "", err
 	}
-	values, _ := object(object(object(res["ext_info"])["list_s"])["login_buffer"])["value"].([]any)
-	if len(values) == 0 {
-		return "", errors.New("刷新响应未返回 login_buffer")
+	for _, extKey := range []string{"extInfo", "ext_info"} {
+		ext := object(res[extKey])
+		for _, listKey := range []string{"listS", "list_s"} {
+			values, _ := object(object(ext[listKey])["login_buffer"])["value"].([]any)
+			if len(values) > 0 && strings.TrimSpace(text(values[0])) != "" {
+				return strings.TrimSpace(text(values[0])), nil
+			}
+		}
 	}
-	return text(values[0]), nil
+	return "", errors.New("刷新响应未返回 login_buffer")
 }
 
 // replaceCookieValue rewrites one name=value pair in a Cookie header,
@@ -341,11 +635,46 @@ func (c *Client) ClassifyApp(ctx context.Context, id string) (Listing, error) {
 	if !app.AppID.MatchString(id) {
 		return out, errors.New("appid 不合法")
 	}
+	c.listingMu.Lock()
+	if c.listingCache != nil {
+		if entry, ok := c.listingCache[id]; ok && time.Since(entry.at) < listingCacheTTL {
+			c.listingMu.Unlock()
+			return entry.row, nil
+		}
+	}
+	if c.listingInFlight == nil {
+		c.listingInFlight = map[string]*listingFlight{}
+	}
+	if flight, ok := c.listingInFlight[id]; ok {
+		c.listingMu.Unlock()
+		select {
+		case <-flight.done:
+			return flight.row, flight.err
+		case <-ctx.Done():
+			return out, ctx.Err()
+		}
+	}
+	flight := &listingFlight{done: make(chan struct{})}
+	c.listingInFlight[id] = flight
+	c.listingMu.Unlock()
+
+	var fetchErr error
+	defer func() {
+		flight.row = out
+		flight.err = fetchErr
+		c.listingMu.Lock()
+		delete(c.listingInFlight, id)
+		close(flight.done)
+		c.listingMu.Unlock()
+	}()
+
 	if c.Session == nil {
-		return out, errors.New("登录服务尚未配置")
+		fetchErr = errors.New("登录服务尚未配置")
+		return out, fetchErr
 	}
 	session, err := c.Session(ctx)
 	if err != nil {
+		fetchErr = err
 		return out, err
 	}
 	detail, err := c.post(ctx, session, "/pc_yyb_client/pcyyb_get_app_detail", map[string]any{
@@ -353,17 +682,20 @@ func (c *Client) ClassifyApp(ctx context.Context, id string) (Listing, error) {
 		"pkg_name": id,
 	}, "pc_yyb", "", "")
 	if err != nil {
+		fetchErr = err
 		return out, err
 	}
 	code, hasCode := detail["code"]
 	if hasCode && integer(code) != 0 {
-		return out, fmt.Errorf("应用宝详情请求失败：code=%v", code)
+		fetchErr = fmt.Errorf("应用宝详情请求失败：code=%v", code)
+		return out, fetchErr
 	}
 	var info map[string]any
 	apps := object(object(detail["data"])["apps"])
 	if len(apps) == 0 {
 		out.State = "unlisted"
 		out.Reason = "应用宝详情未返回小程序列表"
+		c.putListingCache(id, out)
 		return out, nil
 	}
 	for _, v := range apps {
@@ -375,6 +707,7 @@ func (c *Client) ClassifyApp(ctx context.Context, id string) (Listing, error) {
 	if info == nil {
 		out.State = "unlisted"
 		out.Reason = "应用宝详情未返回目标小程序"
+		c.putListingCache(id, out)
 		return out, nil
 	}
 	out.Detail = info
@@ -388,7 +721,30 @@ func (c *Client) ClassifyApp(ctx context.Context, id string) (Listing, error) {
 	} else {
 		out.Reason = fmt.Sprintf("status=%d game_type=%d 不支持直启，允许二跳", status, out.GameType)
 	}
+	c.putListingCache(id, out)
 	return out, nil
+}
+
+func (c *Client) getCachedListing(id string) (Listing, bool) {
+	c.listingMu.Lock()
+	defer c.listingMu.Unlock()
+	if c.listingCache == nil {
+		return Listing{}, false
+	}
+	entry, ok := c.listingCache[id]
+	if !ok || time.Since(entry.at) >= listingCacheTTL {
+		return Listing{}, false
+	}
+	return entry.row, true
+}
+
+func (c *Client) putListingCache(id string, row Listing) {
+	c.listingMu.Lock()
+	defer c.listingMu.Unlock()
+	if c.listingCache == nil {
+		c.listingCache = map[string]cachedListing{}
+	}
+	c.listingCache[id] = cachedListing{row: row, at: time.Now()}
 }
 
 // MintLaunch prepares everything needed to start the runtime except the one-time
@@ -409,15 +765,26 @@ func (c *Client) mint(ctx context.Context, id, entry, dest string, freshTicket, 
 	if err != nil {
 		return nil, err
 	}
-	detail, err := c.post(ctx, session, "/pc_yyb_client/pcyyb_get_app_detail", map[string]any{"env_info": map[string]any{"guid": session.Pairs["guid"], "media_channel": "2100100018"}, "pkg_name": id}, "pc_yyb", "", "")
-	if err != nil {
-		return nil, err
-	}
 	var info map[string]any
-	for _, v := range object(object(detail["data"])["apps"]) {
-		if candidate := object(v); candidate["pkg_name"] == id {
-			info = candidate
-			break
+	if cached, ok := c.getCachedListing(id); ok && cached.Listed && len(cached.Detail) > 0 {
+		info = cached.Detail
+	} else {
+		detail, err := c.post(ctx, session, "/pc_yyb_client/pcyyb_get_app_detail", map[string]any{"env_info": map[string]any{"guid": session.Pairs["guid"], "media_channel": "2100100018"}, "pkg_name": id}, "pc_yyb", "", "")
+		if err != nil {
+			return nil, err
+		}
+		for _, v := range object(object(detail["data"])["apps"]) {
+			if candidate := object(v); candidate["pkg_name"] == id {
+				info = candidate
+				break
+			}
+		}
+		if info != nil && integer(info["status"]) == 1 {
+			kind := integer(info["game_type"])
+			if kind == 2 || kind == 3 {
+				appName, _ := info["app_name"].(string)
+				c.putListingCache(id, Listing{AppID: id, State: "listed", Listed: true, AppName: appName, GameType: kind, Detail: info})
+			}
 		}
 	}
 	if info == nil {
@@ -430,11 +797,15 @@ func (c *Client) mint(ctx context.Context, id, entry, dest string, freshTicket, 
 	if kind != 2 && kind != 3 {
 		return nil, errors.New("服务端详情未提供有效的小程序类型")
 	}
-	encrypted, err := c.post(ctx, session, "/v3/pcyyb_encrypt_wx_mini_program_launch_param", map[string]any{"app_id": id, "entry_url": entry, "host_scene": "2100100018"}, "pc_yyb", "84e752c6ed95c057", "df683a7f1c814b4f")
+	encryptPath, encryptBiz, hostAppID := "/v3/pcyyb_encrypt_wx_mini_program_launch_param", "pc_yyb", hostAppIDAppStore
+	if strings.EqualFold(strings.TrimSpace(session.Pairs["provider"]), "gameassist") {
+		encryptPath, encryptBiz, hostAppID = "/v3/syzs_encrypt_wx_mini_program_launch_param", "syzs", hostAppIDGameAssist
+	}
+	encrypted, err := c.post(ctx, session, encryptPath, map[string]any{"app_id": id, "entry_url": entry, "host_scene": "2100100018"}, encryptBiz, "84e752c6ed95c057", "df683a7f1c814b4f")
 	if err != nil {
 		return nil, err
 	}
-	cfg, f27, err := BuildConfig(id, object(encrypted["encrypt_param"]))
+	cfg, f27, err := BuildConfigForHost(id, hostAppID, object(encrypted["encrypt_param"]))
 	if err != nil {
 		return nil, err
 	}

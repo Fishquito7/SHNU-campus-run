@@ -8,6 +8,7 @@ import (
 	"github.com/gorilla/websocket"
 	"net"
 	"net/http"
+	"net/url"
 	"sort"
 	"strings"
 	"sync"
@@ -99,10 +100,21 @@ func (b *Server) TargetAddress() string { return b.targetListener.Addr().String(
 func (b *Server) CDPAddress() string    { return b.cdpListener.Addr().String() }
 func (b *Server) Pending() int          { b.mu.Lock(); defer b.mu.Unlock(); return len(b.routes) }
 
+const (
+	maxCountKeys   = 1024
+	maxCountKeyLen = 128
+)
+
 // count and Stats expose what actually crossed the bridge boundary. They are
 // diagnostic metadata only: no CDP payload, ticket or credential is recorded.
 func (b *Server) count(key string) int {
+	if len(key) > maxCountKeyLen {
+		key = key[:maxCountKeyLen]
+	}
 	b.mu.Lock()
+	if _, exists := b.counts[key]; !exists && len(b.counts) >= maxCountKeys {
+		key = "_overflow"
+	}
 	b.counts[key]++
 	n := b.counts[key]
 	b.mu.Unlock()
@@ -146,13 +158,73 @@ func (b *Server) Close() {
 	}
 }
 
-var upgrader = websocket.Upgrader{CheckOrigin: func(r *http.Request) bool { return true }}
+func isLoopbackHost(hostport string) bool {
+	if hostport == "" {
+		return true
+	}
+	host := hostport
+	if h, _, err := net.SplitHostPort(hostport); err == nil {
+		host = h
+	}
+	host = strings.Trim(host, "[]")
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+func isLoopbackRemote(remoteAddr string) bool {
+	host, _, err := net.SplitHostPort(remoteAddr)
+	if err != nil {
+		return false
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+func isWailsOriginHost(hostport string) bool {
+	host := hostport
+	if h, _, err := net.SplitHostPort(hostport); err == nil {
+		host = h
+	}
+	return strings.EqualFold(strings.Trim(host, "[]"), "wails.localhost")
+}
+
+// allowedOrigin permits native clients (no Origin), Chromium DevTools frontends,
+// Wails v2 WebView2 pages (wails.localhost), and loopback pages while blocking
+// cross-site WebSocket hijacking from remote websites open in the user's browser.
+func allowedOrigin(r *http.Request) bool {
+	origin := strings.TrimSpace(r.Header.Get("Origin"))
+	if origin == "" {
+		return true
+	}
+	u, err := url.Parse(origin)
+	if err != nil {
+		return false
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "devtools", "chrome-devtools":
+		return true
+	case "wails":
+		return u.Host != "" && (isLoopbackHost(u.Host) || isWailsOriginHost(u.Host))
+	case "http", "https":
+		return u.Host != "" && (isLoopbackHost(u.Host) || isWailsOriginHost(u.Host))
+	default:
+		return false
+	}
+}
+
+var upgrader = websocket.Upgrader{CheckOrigin: allowedOrigin}
 
 func upgrade(w http.ResponseWriter, r *http.Request) (*peer, error) {
-	host, _, _ := net.SplitHostPort(r.RemoteAddr)
-	if ip := net.ParseIP(host); ip == nil || !ip.IsLoopback() {
-		http.Error(w, "loopback only", 403)
+	if !isLoopbackRemote(r.RemoteAddr) {
+		http.Error(w, "loopback only", http.StatusForbidden)
 		return nil, errors.New("non-local peer")
+	}
+	if !isLoopbackHost(r.Host) {
+		http.Error(w, "loopback host only", http.StatusForbidden)
+		return nil, errors.New("non-local host")
 	}
 	ws, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
@@ -197,14 +269,15 @@ func (b *Server) acceptTarget(w http.ResponseWriter, r *http.Request) {
 				failed = append(failed, row)
 			}
 		}
+		fallbackActive := b.activeTarget != nil
 		b.mu.Unlock()
 		for _, row := range failed {
 			sendError(row.client, row.original, -32000, "CDP target disconnected")
 		}
-		if wasActive && b.activeTarget == nil {
+		if wasActive && !fallbackActive {
 			b.log("miniapp.disconnected", map[string]any{"was_active": true})
 		} else {
-			b.log("miniapp.target_disconnected", map[string]any{"was_active": wasActive, "fallback_active": b.activeTarget != nil})
+			b.log("miniapp.target_disconnected", map[string]any{"was_active": wasActive, "fallback_active": fallbackActive})
 		}
 	}()
 	b.log("miniapp.connected", nil)
@@ -257,6 +330,10 @@ func (b *Server) acceptTarget(w http.ResponseWriter, r *http.Request) {
 				b.log("bridge.setup_command", map[string]any{"method": method, "id": id})
 				p.send(websocket.BinaryMessage, encoded)
 			}
+			// Default to skipping inline `debugger;` anti-debug traps while
+			// keeping Debugger.scriptParsed events active; BreakpointTool flips
+			// skip=false whenever an explicit breakpoint is installed.
+			b.sendInternalCommand(p, "Debugger.setSkipAllPauses", map[string]any{"skip": true})
 			if len(resumeParams) > 0 {
 				b.sendInternalCommand(p, "Emulation.setFocusEmulationEnabled", map[string]any{"enabled": true})
 				b.sendInternalCommand(p, "Page.startScreencast", resumeParams)
@@ -290,19 +367,27 @@ func (b *Server) acceptTarget(w http.ResponseWriter, r *http.Request) {
 	}
 }
 func (b *Server) acceptClient(w http.ResponseWriter, r *http.Request) {
+	if !isLoopbackRemote(r.RemoteAddr) || !isLoopbackHost(r.Host) {
+		http.Error(w, "loopback only", http.StatusForbidden)
+		return
+	}
 	if !strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
+		host := b.CDPAddress()
+		if r.Host != "" && isLoopbackHost(r.Host) {
+			host = r.Host
+		}
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		switch r.URL.Path {
 		case "/", "/json/version":
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"Browser": "WMPF owned runtime", "Protocol-Version": "1.3",
-				"webSocketDebuggerUrl": "ws://" + r.Host + "/browser",
+				"webSocketDebuggerUrl": "ws://" + host + "/browser",
 			})
 			return
 		case "/json/list":
 			_ = json.NewEncoder(w).Encode([]map[string]any{{
 				"id": "owned-runtime", "type": "page", "title": "WMPF owned runtime",
-				"url": "ws://" + r.Host + "/browser", "webSocketDebuggerUrl": "ws://" + r.Host + "/browser",
+				"url": "ws://" + host + "/browser", "webSocketDebuggerUrl": "ws://" + host + "/browser",
 			}})
 			return
 		}
@@ -401,6 +486,8 @@ func (b *Server) downstream(p *peer, raw []byte) {
 		sendError(p, original, -32000, "CDP runtime not connected")
 		return
 	}
+	var routeID uint64
+	hasRoute := false
 	if len(original) > 0 {
 		if len(b.routes) >= 4096 {
 			b.mu.Unlock()
@@ -408,6 +495,8 @@ func (b *Server) downstream(p *peer, raw []byte) {
 			return
 		}
 		id := b.id.Add(1)
+		routeID = id
+		hasRoute = true
 		message["id"], _ = json.Marshal(id)
 		timer := time.AfterFunc(120*time.Second, func() {
 			b.mu.Lock()
@@ -421,15 +510,36 @@ func (b *Server) downstream(p *peer, raw []byte) {
 		b.routes[id] = &route{client: p, target: target, original: append(json.RawMessage{}, original...), timer: timer}
 	}
 	b.mu.Unlock()
+	dropRoute := func() {
+		if !hasRoute {
+			return
+		}
+		b.mu.Lock()
+		row := b.routes[routeID]
+		delete(b.routes, routeID)
+		b.mu.Unlock()
+		if row != nil {
+			row.timer.Stop()
+		}
+	}
 	if method == "Page.startScreencast" {
 		b.sendInternalCommand(target, "Emulation.setFocusEmulationEnabled", map[string]any{"enabled": true})
 	}
 	payload, _ := json.Marshal(message)
 	encoded, err := Encode(b.seq.Add(1), "chromeDevtools", string(payload))
 	if err != nil {
+		dropRoute()
+		if hasRoute {
+			sendError(p, original, -32000, "CDP frame encode failed")
+		}
 		return
 	}
-	target.send(websocket.BinaryMessage, encoded)
+	if err := target.send(websocket.BinaryMessage, encoded); err != nil {
+		dropRoute()
+		if hasRoute {
+			sendError(p, original, -32000, "CDP target send failed")
+		}
+	}
 }
 
 type frameMeta struct {

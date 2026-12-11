@@ -59,12 +59,22 @@ type Manager struct {
 	CDPProbe func(context.Context, string) bool
 	// OnSetup runs after a mini program setupContext. The service uses it to
 	// re-apply matching userscripts when a new runtime/context is created.
-	OnSetup  func(context.Context, string)
-	mu       sync.Mutex
-	rows     map[string]*session
-	closing  bool
-	fixture  bool
-	validate func(context.Context) error
+	OnSetup func(context.Context, string)
+	// OnSetupSession is the session-aware form of OnSetup used in multi-applet
+	// mode so setup callbacks always target the owning session's CDP bridge.
+	OnSetupSession func(context.Context, string, string)
+	// SharedHostEnabled enables the two-tier HostPool keyed by account identity
+	// so multiple applets on the same WeChat account share one WMPF host and
+	// never trigger ilink same-account kicks.
+	SharedHostEnabled bool
+	mu                sync.Mutex
+	rows              map[string]*session
+	hosts             map[string]*sharedHost
+	jumpLocks         map[string]chan struct{}
+	closing           bool
+	fixture           bool
+	validate          func(context.Context) error
+	sharedWorkerFn    func(*sharedHost, *session, string)
 }
 type session struct {
 	id, appid, entry, dir, state, message string
@@ -100,13 +110,20 @@ type session struct {
 	hostConnected                                  bool
 	lastLoginCode                                  int
 	preloadSlot                                    string
-	inputsDir                                      string
-	manualMintStarted                              bool
+	inputsDir         string
+	manualMintStarted bool
+	mintWG            sync.WaitGroup
+	disconnectGen     uint64
 	resetCount, recentResetCount                   int
 	resetTimes                                     []time.Time
 	workerPID, hostPID, initialHostPID             int
 	hostRebindSeen                                 bool
+	hwnd                                           uint64
 	recentEvents                                   []string
+	host                                           *sharedHost
+	accountKey                                     string
+	routedAppIDs                                   []string
+	keepHostWarm                                   bool
 }
 
 func New(p app.Paths, cfg *config.Store, a *account.Client) *Manager {
@@ -127,15 +144,29 @@ func New(p app.Paths, cfg *config.Store, a *account.Client) *Manager {
 	if cdpPort < 1 || cdpPort > 65535 {
 		cdpPort = 62000
 	}
-	m := &Manager{Paths: p, Config: cfg, Account: a, Worker: worker, Host: host, TargetAddress: fmt.Sprintf("127.0.0.1:%d", targetPort), CDPAddress: fmt.Sprintf("127.0.0.1:%d", cdpPort), rows: map[string]*session{}}
-	m.Mint = launch.New(a).Mint
-	m.MintFresh = launch.New(a).MintFresh
-	m.MintLaunch = launch.New(a).MintLaunch
-	m.MintLoginBuffer = launch.New(a).MintLoginBuffer
+	m := &Manager{Paths: p, Config: cfg, Account: a, Worker: worker, Host: host, TargetAddress: fmt.Sprintf("127.0.0.1:%d", targetPort), CDPAddress: fmt.Sprintf("127.0.0.1:%d", cdpPort), SharedHostEnabled: true, rows: map[string]*session{}, hosts: map[string]*sharedHost{}, jumpLocks: map[string]chan struct{}{}}
+	launcher := launch.New(a)
+	m.Mint = launcher.Mint
+	m.MintFresh = launcher.MintFresh
+	m.MintLaunch = launcher.MintLaunch
+	m.MintLoginBuffer = launcher.MintLoginBuffer
 	m.validate = func(ctx context.Context) error { return ValidateRuntime(ctx, p.Runtime) }
 	return m
 }
 func terminal(s *session) bool { return s.state == "closed" || s.state == "error" }
+
+// holdsResources reports whether a session may still own a profile lock, bridge
+// listener, or worker process. A session marked "error" by failReady can still
+// be tearing down asynchronously until run() closes s.done.
+func holdsResources(s *session) bool {
+	if s == nil {
+		return false
+	}
+	if !terminal(s) {
+		return true
+	}
+	return s.done != nil && !channelClosed(s.done)
+}
 
 // ValidateSessionSeconds treats zero as an unlimited session. Explicit time
 // limits retain a short-duration guard but have no application-level maximum.
@@ -218,7 +249,27 @@ func (m *Manager) public(s *session) map[string]any {
 	if active == "" {
 		active = s.appid
 	}
-	return map[string]any{"session_id": s.id, "appid": s.appid, "active_appid": active, "jumped": active != "" && active != s.appid, "preload_slot": s.preloadSlot, "host_connected": s.hostConnected, "login_ok": s.loginOK, "app_start_seen": s.appStartSeen, "setup_seen": s.setupSeen, "cdp_ok": s.cdpOK, "ready_failure": s.readyFailReason, "state": state, "created_at": float64(s.created.UnixMilli()) / 1000, "seconds": s.seconds, "time_limit_enabled": s.seconds > 0, "hide_window": s.hide, "error": s.message, "login_confirmed": s.login, "launch_confirmed": s.launched, "debug_connected": s.debug && s.state == "running", "worker_started": s.started, "cleanup_verified": s.cleanup, "cleanup_state": cleanupState, "cdp_websocket": ws, "target_port": s.targetPort, "cdp_port": s.cdpPort, "profile_slot": s.profileSlot}
+	row := map[string]any{"session_id": s.id, "appid": s.appid, "active_appid": active, "jumped": active != "" && active != s.appid, "preload_slot": s.preloadSlot, "host_connected": s.hostConnected, "login_ok": s.loginOK, "app_start_seen": s.appStartSeen, "setup_seen": s.setupSeen, "cdp_ok": s.cdpOK, "ready_failure": s.readyFailReason, "state": state, "created_at": float64(s.created.UnixMilli()) / 1000, "seconds": s.seconds, "time_limit_enabled": s.seconds > 0, "hide_window": s.hide, "error": s.message, "login_confirmed": s.login, "launch_confirmed": s.launched, "debug_connected": s.debug && s.state == "running", "worker_started": s.started, "cleanup_verified": s.cleanup, "cleanup_state": cleanupState, "cdp_websocket": ws, "target_port": s.targetPort, "cdp_port": s.cdpPort, "profile_slot": s.profileSlot}
+	if s.hwnd > 0 {
+		row["window_hwnd"] = s.hwnd
+	}
+	if s.host != nil {
+		row["shared_host"] = true
+		row["host_id"] = s.host.id
+		if s.accountKey != "" {
+			row["account_key"] = s.accountKey
+		}
+		activeCount := 0
+		for _, peer := range s.host.applets {
+			if !terminal(peer) {
+				activeCount++
+			}
+		}
+		if activeCount > 5 {
+			row["concurrent_warning"] = fmt.Sprintf("同一共享宿主当前已并发运行 %d 个小程序，建议控制在 5 个以内以降低浏览器进程内存压力", activeCount)
+		}
+	}
+	return row
 }
 func (m *Manager) Sessions() []map[string]any {
 	m.mu.Lock()
@@ -239,6 +290,9 @@ func (m *Manager) ProcessInventory() []map[string]any {
 	defer m.mu.Unlock()
 	out := []map[string]any{}
 	for _, s := range m.rows {
+		if terminal(s) && s.cleanupState != "failed" && (s.cleanup || !holdsResources(s)) {
+			continue
+		}
 		for _, pid := range s.pids {
 			out = append(out, map[string]any{"pid": pid, "session_id": s.id, "appid": s.appid, "state": s.state, "source": "observer"})
 		}
@@ -262,10 +316,8 @@ func (m *Manager) preflight(ctx context.Context, id, entry string, seconds int) 
 	if err := m.validate(ctx); err != nil {
 		return err
 	}
-	if !m.fixture && entry != "" {
-		if st, err := os.Stat(entry); err != nil || !st.Mode().IsRegular() {
-			return errors.New("显式指定的包文件不存在")
-		}
+	if strings.ContainsAny(entry, "\x00\r\n") {
+		return errors.New("入口路径包含非法控制字符")
 	}
 	return nil
 }
@@ -280,6 +332,9 @@ func (m *Manager) Launch(ctx context.Context, id, entry string, seconds int, hid
 	hidden, _ := values["hide_miniapp_window"].(bool)
 	if hide != nil {
 		hidden = *hide
+	}
+	if m.SharedHostEnabled && !m.fixture {
+		return m.launchShared(ctx, id, entry, seconds, hidden)
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -317,15 +372,16 @@ func (m *Manager) Launch(ctx context.Context, id, entry string, seconds int, hid
 	runCtx, stop := context.WithCancel(context.Background())
 	s := &session{id: ident, appid: id, entry: entry, seconds: seconds, hide: hidden, created: time.Now(), dir: dir, state: "starting", targetAddr: targetAddr, cdpAddr: cdpAddr, targetPort: targetPort, cdpPort: cdpPort, profileSlot: slot, profileDir: profileDir, ctx: runCtx, cancel: stop, done: make(chan struct{}), cleanupDone: make(chan struct{}), ready: make(chan struct{}), readyFailed: make(chan struct{}), readyChanged: make(chan struct{}, 1)}
 	m.rows[ident] = s
-	// Bound in-memory terminal history; session artifacts remain available locally.
+	// Bound in-memory terminal history; keep sessions that are still tearing
+	// down so their ports/locks remain reserved and Manager.Close awaits them.
 	old := []*session{}
 	for _, r := range m.rows {
-		if terminal(r) {
+		if !holdsResources(r) {
 			old = append(old, r)
 		}
 	}
 	sort.Slice(old, func(i, j int) bool { return old[i].created.Before(old[j].created) })
-	for len(old) > 10 {
+	for len(old) > 5 {
 		delete(m.rows, old[0].id)
 		old = old[1:]
 	}
@@ -338,8 +394,13 @@ const maxConcurrentSessions = 16
 func (m *Manager) allocateSlotLocked(ctx context.Context) (int, string, func(), error) {
 	used := map[int]bool{}
 	for _, r := range m.rows {
-		if !terminal(r) {
+		if holdsResources(r) {
 			used[r.profileSlot] = true
+		}
+	}
+	for _, h := range m.hosts {
+		if h != nil && !h.terminated {
+			used[h.profileSlot] = true
 		}
 	}
 	for slot := 0; slot < maxConcurrentSessions; slot++ {
@@ -377,13 +438,13 @@ func (m *Manager) allocateBridgeAddressLocked(baseAddr string, isTarget bool) (s
 	}
 	reserved := map[int]bool{}
 	for _, r := range m.rows {
-		if terminal(r) {
+		if !holdsResources(r) {
 			continue
 		}
-		if isTarget && r.targetPort > 0 {
+		if r.targetPort > 0 {
 			reserved[r.targetPort] = true
 		}
-		if !isTarget && r.cdpPort > 0 {
+		if r.cdpPort > 0 {
 			reserved[r.cdpPort] = true
 		}
 	}
@@ -697,6 +758,12 @@ func (m *Manager) failReady(s *session, reason string, detail ...string) {
 	// The first failure is the incident. Persist it immediately, before a
 	// later event or the run defer can change state or evict the session.
 	m.recordFailure(s, s.readyErr)
+	// Cancel the session context immediately so a failed launch tears down its
+	// bridge listeners, worker/host processes, and profile slot lock instead of
+	// staying alive in the background while s.state is "error".
+	if s.cancel != nil {
+		s.cancel()
+	}
 }
 func (m *Manager) noteStartEvent(s *session, appid string) {
 	if s == nil || appid == "" {
@@ -767,7 +834,7 @@ func (m *Manager) probeCDP(ctx context.Context, ws string) bool {
 // requestManualLoginBufferLocked starts the single lazy ticket mint after the
 // host reports that WMPF requires manual login. It must be called with m.mu held.
 func (m *Manager) requestManualLoginBufferLocked(s *session) {
-	if s == nil || s.manualMintStarted || s.inputsDir == "" {
+	if s == nil || s.manualMintStarted || s.inputsDir == "" || terminal(s) {
 		return
 	}
 	if m.MintLoginBuffer == nil {
@@ -776,18 +843,28 @@ func (m *Manager) requestManualLoginBufferLocked(s *session) {
 	}
 	s.manualMintStarted = true
 	dir := s.inputsDir
+	parentCtx := s.ctx
+	if parentCtx == nil {
+		parentCtx = context.Background()
+	}
+	s.mintWG.Add(1)
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 95*time.Second)
+		defer s.mintWG.Done()
+		ctx, cancel := context.WithTimeout(parentCtx, 95*time.Second)
 		defer cancel()
 		if err := m.MintLoginBuffer(ctx, dir, true); err != nil {
 			m.mu.Lock()
-			s.message = "按需登录票据获取失败：" + err.Error()
-			m.failReady(s, "manual_login_failed", s.message)
+			if !terminal(s) {
+				s.message = "按需登录票据获取失败：" + err.Error()
+				m.failReady(s, "manual_login_failed", s.message)
+			}
 			m.mu.Unlock()
 			return
 		}
 		m.mu.Lock()
-		s.message = ""
+		if !terminal(s) {
+			s.message = ""
+		}
 		m.mu.Unlock()
 	}()
 }
@@ -856,12 +933,23 @@ func (m *Manager) WaitReady(ctx context.Context, id string) (any, error) {
 		slot := s.preloadSlot
 		observed := s.observedAppid
 		appStarted := s.appStartSeen
+		shouldRetryProbe := s.loginOK && s.appStartSeen && !s.cdpOK && s.websocket != ""
 		m.mu.Unlock()
+		var retryC <-chan time.Time
+		var retryTimer *time.Timer
+		if shouldRetryProbe {
+			retryTimer = time.NewTimer(300 * time.Millisecond)
+			retryC = retryTimer.C
+		}
 		select {
 		case <-ready:
 		case <-failed:
 		case <-changed:
+		case <-retryC:
 		case <-ctx.Done():
+			if retryTimer != nil {
+				retryTimer.Stop()
+			}
 			reason := "watchdog"
 			detail := ctx.Err().Error()
 			if !appStarted && slot != "" {
@@ -879,6 +967,9 @@ func (m *Manager) WaitReady(ctx context.Context, id string) (any, error) {
 				err = &ReadyFailure{Reason: reason, Detail: detail, PreloadSlot: slot, ObservedAppid: observed}
 			}
 			return nil, err
+		}
+		if retryTimer != nil {
+			retryTimer.Stop()
 		}
 	}
 }
@@ -923,24 +1014,34 @@ func (m *Manager) event(s *session, event string, payload map[string]any) {
 		// "1+1 == 2" gate kept debug_connected false for those sessions even
 		// though the channel worked. probe is kept only to refine the appid.
 		s.setupSeen = true
+		s.debug = true
 		m.signalReady(s)
 		m.notifyReadyLocked(s)
-		s.debug = true
-		if m.OnSetup != nil {
+		if m.OnSetupSession != nil || m.OnSetup != nil {
 			appid := s.activeAppid
 			if appid == "" {
 				appid = s.appid
 			}
-			callback := m.OnSetup
-			go callback(context.Background(), appid)
+			sid := s.id
+			setupCtx := s.ctx
+			if setupCtx == nil {
+				setupCtx = context.Background()
+			}
+			if cb := m.OnSetupSession; cb != nil {
+				go cb(setupCtx, sid, appid)
+			} else if cb := m.OnSetup; cb != nil {
+				go cb(setupCtx, appid)
+			}
 		}
 		if !s.probing {
 			s.probing = true
 			go m.probe(s)
 		}
 	case "miniapp.disconnected":
-		// The upstream target is gone; a successful earlier evaluate probe is
-		// no longer proof of a live debugging connection.
+		// The upstream target is gone; a successful earlier evaluate probe or
+		// setup frame is no longer proof of a live debugging connection.
+		s.disconnectGen++
+		s.setupSeen = false
 		s.debug = false
 		s.cdpOK = false
 		m.notifyReadyLocked(s)
@@ -1061,6 +1162,11 @@ func (m *Manager) event(s *session, event string, payload map[string]any) {
 const appidExpr = `(function(){try{if(typeof wx!=='undefined'&&wx.getAccountInfoSync){var a=wx.getAccountInfoSync();if(a&&a.miniProgram&&a.miniProgram.appId)return a.miniProgram.appId}}catch(e){}try{if(typeof __wxConfig!=='undefined'&&__wxConfig.appId)return __wxConfig.appId}catch(e){}return ''})()`
 
 func (m *Manager) probe(s *session) {
+	defer func() {
+		m.mu.Lock()
+		s.probing = false
+		m.mu.Unlock()
+	}()
 	m.mu.Lock()
 	address, ctx := s.websocket, s.ctx
 	m.mu.Unlock()
@@ -1073,6 +1179,7 @@ func (m *Manager) probe(s *session) {
 	for ctx.Err() == nil {
 		m.mu.Lock()
 		done := terminal(s)
+		gen := s.disconnectGen
 		m.mu.Unlock()
 		if done {
 			break
@@ -1091,12 +1198,14 @@ func (m *Manager) probe(s *session) {
 				if json.Unmarshal(raw, &r) == nil {
 					if id, ok := r.Result.Value.(string); ok && validAppid(id) {
 						m.mu.Lock()
-						if s.activeAppid != id {
-							s.activeAppid = id
+						if !terminal(s) && s.disconnectGen == gen {
+							if s.activeAppid != id {
+								s.activeAppid = id
+							}
+							s.debug = true
+							s.cdpOK = true
+							m.notifyReadyLocked(s)
 						}
-						s.debug = true
-						s.cdpOK = true
-						m.notifyReadyLocked(s)
 						m.mu.Unlock()
 					}
 				}
@@ -1108,9 +1217,6 @@ func (m *Manager) probe(s *session) {
 		case <-time.After(500 * time.Millisecond):
 		}
 	}
-	m.mu.Lock()
-	s.probing = false
-	m.mu.Unlock()
 }
 
 // startBridge owns the diagnostic log and the private-protocol bridge. Every
@@ -1149,6 +1255,12 @@ func (m *Manager) startBridge(ctx context.Context, s *session) (*bridge.Server, 
 func (m *Manager) run(ctx context.Context, s *session) {
 	var runErr error
 	defer func() {
+		if s.cancel != nil {
+			s.cancel()
+		}
+		// Wait for any lazy manual-login mint goroutine before deleting login.txt
+		// so credentials cannot be written back to disk after teardown.
+		s.mintWG.Wait()
 		os.Remove(filepath.Join(s.dir, "inputs", "login.txt"))
 		os.Remove(filepath.Join(s.dir, "attempt-2", "inputs", "login.txt"))
 		m.mu.Lock()
@@ -1303,7 +1415,24 @@ func (m *Manager) attempt(ctx context.Context, s *session, number int, freshTick
 	defer bridgeCancel()
 	b, blog, err := m.startBridge(bridgeCtx, s)
 	if err != nil {
-		return false, errors.New("无法启动原生调试桥")
+		// Another process may have grabbed the probed port while mint() ran;
+		// re-allocate a fresh pair once before giving up.
+		m.mu.Lock()
+		reallocated := false
+		if tAddr, tPort, tErr := m.allocateBridgeAddressLocked(m.TargetAddress, true); tErr == nil {
+			if cAddr, cPort, cErr := m.allocateBridgeAddressLocked(m.CDPAddress, false); cErr == nil {
+				s.targetAddr, s.targetPort = tAddr, tPort
+				s.cdpAddr, s.cdpPort = cAddr, cPort
+				reallocated = true
+			}
+		}
+		m.mu.Unlock()
+		if reallocated {
+			b, blog, err = m.startBridge(bridgeCtx, s)
+		}
+	}
+	if err != nil {
+		return false, fmt.Errorf("无法启动原生调试桥: %w", err)
 	}
 	defer blog.Close()
 	defer b.Close()
@@ -1314,19 +1443,29 @@ func (m *Manager) attempt(ctx context.Context, s *session, number int, freshTick
 	if err := os.MkdirAll(profileDir, 0700); err != nil {
 		return false, err
 	}
-	cfg := map[string]any{"appid": s.appid, "session_id": s.id, "host": m.Host, "runtime": m.Paths.Runtime, "data_root": profileDir, "input_dir": paths.inputs, "out": filepath.Join(s.dir, "observation"), "stop_file": filepath.Join(s.dir, "stop"), "gate_file": paths.gate, "close_appid_file": filepath.Join(os.TempDir(), "wmpf-close-bridge-"+s.id+".txt"), "seconds": s.seconds, "target_port": s.targetPort, "hide_window": s.hide, "fixture": m.fixture}
+	m.mu.Lock()
+	hideWindow := s.hide
+	targetPort := s.targetPort
+	m.mu.Unlock()
+	cfg := map[string]any{"appid": s.appid, "session_id": s.id, "host": m.Host, "runtime": m.Paths.Runtime, "data_root": profileDir, "input_dir": paths.inputs, "out": filepath.Join(s.dir, "observation"), "stop_file": filepath.Join(s.dir, "stop"), "gate_file": paths.gate, "close_appid_file": filepath.Join(os.TempDir(), "wmpf-close-bridge-"+s.id+".txt"), "seconds": s.seconds, "target_port": targetPort, "hide_window": hideWindow, "fixture": m.fixture}
 	cfgPath := paths.workerConfig
 	if runErr = app.WriteJSON(cfgPath, cfg); runErr != nil {
 		return false, runErr
 	}
 	cmd := exec.Command(m.Worker, "--config", cfgPath)
 	cmd.Dir = filepath.Dir(m.Worker)
-	stdout, err := cmd.StdoutPipe()
+	// Use an explicit os.Pipe instead of cmd.StdoutPipe so process.Start's
+	// concurrent cmd.Wait goroutine never closes the reader before the scanner
+	// drains final events such as cleanup.verified.
+	stdoutR, stdoutW, err := os.Pipe()
 	if err != nil {
 		return false, err
 	}
+	cmd.Stdout = stdoutW
 	owned, err := process.Start(cmd)
+	_ = stdoutW.Close()
 	if err != nil {
+		_ = stdoutR.Close()
 		return false, errors.New("原生观测 worker 无法启动")
 	}
 	defer func() {
@@ -1337,7 +1476,8 @@ func (m *Manager) attempt(ctx context.Context, s *session, number int, freshTick
 	scanned := make(chan struct{})
 	go func() {
 		defer close(scanned)
-		scanner := bufio.NewScanner(stdout)
+		defer stdoutR.Close()
+		scanner := bufio.NewScanner(stdoutR)
 		scanner.Buffer(make([]byte, 4096), 2<<20)
 		for scanner.Scan() {
 			var r struct {
@@ -1354,6 +1494,9 @@ func (m *Manager) attempt(ctx context.Context, s *session, number int, freshTick
 				}
 				m.event(s, r.Event, r.Payload)
 			}
+		}
+		if serr := scanner.Err(); serr != nil {
+			m.logFailure("会话 %s worker 输出读取异常: %v", s.id, serr)
 		}
 	}()
 	if runErr = os.WriteFile(paths.gate, nil, 0600); runErr != nil {
@@ -1439,14 +1582,18 @@ func (m *Manager) CloseSession(ctx context.Context, id string) (any, error) {
 	}
 	if !terminal(s) {
 		s.state = "stopping"
+	}
+	if s.cancel != nil {
 		s.cancel()
 	}
 	done := s.done
 	m.mu.Unlock()
-	select {
-	case <-done:
-	case <-ctx.Done():
-		return nil, ctx.Err()
+	if done != nil {
+		select {
+		case <-done:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -1464,18 +1611,47 @@ func (m *Manager) Close() {
 	m.closing = true
 	rows := []*session{}
 	for _, s := range m.rows {
-		if !terminal(s) {
-			s.state = "stopping"
-			s.cancel()
-			rows = append(rows, s)
+		if holdsResources(s) {
+			if !terminal(s) {
+				s.state = "stopping"
+			}
+			if s.cancel != nil {
+				s.cancel()
+			}
+			if s.done != nil {
+				rows = append(rows, s)
+			}
+		}
+	}
+	hosts := []*sharedHost{}
+	for _, h := range m.hosts {
+		if h != nil && !h.terminated {
+			h.stopping = true
+			if h.cancel != nil {
+				h.cancel()
+			}
+			hosts = append(hosts, h)
 		}
 	}
 	m.mu.Unlock()
+	for _, h := range hosts {
+		h.requestShutdown()
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), closeBudget)
 	defer cancel()
 	for _, s := range rows {
 		select {
 		case <-s.done:
+		case <-ctx.Done():
+			return
+		}
+	}
+	for _, h := range hosts {
+		if h.done == nil {
+			continue
+		}
+		select {
+		case <-h.done:
 		case <-ctx.Done():
 			return
 		}
