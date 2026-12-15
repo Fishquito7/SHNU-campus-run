@@ -1,5 +1,6 @@
 import type {
   BootstrapResp,
+  LoginChannelsResp,
   LoginStatusResp,
   QRCreateResp,
   QRPollResp,
@@ -21,10 +22,11 @@ export interface WailsHostBridge {
   sessions(): Promise<RuntimeSession[]>;
   startLogin(): Promise<{ healthy: boolean; url?: string; error?: string }>;
   loginStatus(): Promise<LoginStatusResp>;
+  loginChannels(): Promise<LoginChannelsResp>;
   refreshAccount(): Promise<Record<string, unknown>>;
-  selectAccount(openid: string): Promise<void>;
-  deleteAccount(openid: string): Promise<{ ok: boolean; reason?: string }>;
-  qrCreate(): Promise<QRCreateResp>;
+  selectAccount(ref: string): Promise<void>;
+  deleteAccount(ref: string): Promise<{ ok: boolean; reason?: string }>;
+  qrCreate(channel?: string): Promise<QRCreateResp>;
   qrPoll(sessionId: string): Promise<QRPollResp>;
   qrConfirm(sessionId: string): Promise<Record<string, unknown>>;
   launchMiniProgram(appid: string, hide: boolean): Promise<RuntimeSession>;
@@ -115,11 +117,12 @@ export function createWailsHostBridge(): WailsHostBridge {
     sessions: () => callBackend<RuntimeSession[]>('Sessions'),
     startLogin: () => callBackend<{ healthy: boolean; url?: string; error?: string }>('StartLogin'),
     loginStatus: () => callBackend<LoginStatusResp>('LoginStatus'),
+    loginChannels: () => callBackend<LoginChannelsResp>('LoginChannels'),
     refreshAccount: () => callBackend<Record<string, unknown>>('RefreshAccount'),
-    selectAccount: (openid: string) => callBackend<void>('SelectAccount', openid),
-    deleteAccount: (openid: string) =>
-      callBackend<{ ok: boolean; reason?: string }>('DeleteAccount', openid),
-    qrCreate: () => callBackend<QRCreateResp>('QRCreate'),
+    selectAccount: (ref: string) => callBackend<void>('SelectAccount', ref),
+    deleteAccount: (ref: string) =>
+      callBackend<{ ok: boolean; reason?: string }>('DeleteAccount', ref),
+    qrCreate: (channel = '') => callBackend<QRCreateResp>('QRCreate', channel),
     qrPoll: (sessionId: string) => callBackend<QRPollResp>('QRPoll', sessionId),
     qrConfirm: (sessionId: string) => callBackend<Record<string, unknown>>('QRConfirm', sessionId),
     launchMiniProgram: (appid: string, hide: boolean) =>

@@ -25,6 +25,7 @@ import (
 	"wmpfworkbench/internal/app"
 	"wmpfworkbench/internal/bundle"
 	"wmpfworkbench/internal/core"
+	"wmpfworkbench/internal/dumpclient"
 	"wmpfworkbench/internal/hostruntime"
 )
 
@@ -33,9 +34,35 @@ var assets embed.FS
 
 const (
 	appTitle           = "SHNUCampusRun"
-	appVersion         = "2.0.3"
+	appVersion         = "2.0.4"
 	logSignatureWindow = 20 * time.Second
 )
+
+var (
+	hiddenGUIProviders = map[string]bool{
+		"qbbrowser": true,
+		"qqbrowser": true,
+	}
+	hiddenGUILoginChannels = map[string]bool{
+		"appstore":  true,
+		"yyb":       true,
+		"应用宝":       true,
+		"qbbrowser": true,
+		"qqbrowser": true,
+		"qq":        true,
+		"qq浏览器":     true,
+		"qq 浏览器":    true,
+	}
+)
+
+func guiProviderHidden(provider string) bool {
+	return hiddenGUIProviders[strings.ToLower(strings.TrimSpace(provider))]
+}
+
+func guiLoginChannelHidden(channel, name string) bool {
+	return hiddenGUILoginChannels[strings.ToLower(strings.TrimSpace(channel))] ||
+		hiddenGUILoginChannels[strings.ToLower(strings.TrimSpace(name))]
+}
 
 var (
 	openidPattern      = regexp.MustCompile(`ow[A-Za-z0-9_-]{10,}`)
@@ -190,6 +217,11 @@ func (b *Backend) Startup(ctx context.Context) {
 		}
 		bundle.Apply(helpers)
 		b.svc.ApplyHelperPaths(helpers)
+		if keep := helpers["wxapkg-dump.exe"]; keep != "" {
+			if killed := dumpclient.PruneStaleSidecars(filepath.Join(b.svc.Paths.Data, "bin"), keep); len(killed) > 0 {
+				b.logfAlways("已清理 %d 个旧版遗留的授权服务进程", len(killed))
+			}
+		}
 		if extractedAny {
 			b.logfAlways("内置运行组件已释放完成，正在启动本地授权服务…")
 		} else if len(helpers) > 0 {
@@ -269,14 +301,25 @@ func (b *Backend) LoginStatus() (map[string]any, error) {
 	}
 	var accounts []map[string]any
 	if list, ok := out["accounts"].([]map[string]any); ok {
-		accounts = list
+		visible := make([]map[string]any, 0, len(list))
+		for _, acc := range list {
+			if provider, _ := acc["provider"].(string); guiProviderHidden(provider) {
+				continue
+			}
+			visible = append(visible, acc)
+		}
+		accounts = visible
+		out["accounts"] = visible
 	}
 	ids := make([]string, 0, len(accounts))
 	for _, acc := range accounts {
 		nick, _ := acc["nickname"].(string)
+		id, _ := acc["id"].(string)
 		openid, _ := acc["openid"].(string)
 		if nick != "" {
 			ids = append(ids, nick)
+		} else if id != "" {
+			ids = append(ids, id)
 		} else if openid != "" {
 			ids = append(ids, openid)
 		}
@@ -341,22 +384,23 @@ func (b *Backend) RefreshAccount() (map[string]any, error) {
 	return map[string]any{
 		"ok":         st.Account.Online,
 		"status":     st.Account.Status,
+		"id":         st.Account.Ref(),
 		"openid":     st.Account.OpenID,
 		"nickname":   st.Account.NickName,
 		"checked_at": checkedAt,
 	}, nil
 }
 
-func (b *Backend) SelectAccount(openid string) error {
-	openid = strings.TrimSpace(openid)
-	if openid == "" {
-		return fmt.Errorf("openid 不能为空")
+func (b *Backend) SelectAccount(ref string) error {
+	ref = strings.TrimSpace(ref)
+	if ref == "" {
+		return fmt.Errorf("账号标识不能为空")
 	}
-	if err := b.svc.SelectLoginAccount(b.ctx, openid); err != nil {
+	if err := b.svc.SelectLoginAccount(b.ctx, ref); err != nil {
 		b.logErr("切换账号", err, "")
 		return err
 	}
-	if _, err := b.svc.Config.Update(b.ctx, map[string]any{"selected_account": openid}); err != nil {
+	if _, err := b.svc.Config.Update(b.ctx, map[string]any{"selected_account": ref}); err != nil {
 		return err
 	}
 	// Close any existing Mini Program session tied to the previous WeChat account.
@@ -365,35 +409,81 @@ func (b *Backend) SelectAccount(openid string) error {
 	return nil
 }
 
-func (b *Backend) DeleteAccount(openid string) (map[string]any, error) {
-	openid = strings.TrimSpace(openid)
-	if openid == "" {
-		return map[string]any{"ok": false, "reason": "openid 不能为空"}, nil
+func (b *Backend) DeleteAccount(ref string) (map[string]any, error) {
+	ref = strings.TrimSpace(ref)
+	if ref == "" {
+		return map[string]any{"ok": false, "reason": "账号标识不能为空"}, nil
 	}
-	if err := b.svc.DeleteLoginAccount(b.ctx, openid); err != nil {
+	if err := b.svc.DeleteLoginAccount(b.ctx, ref); err != nil {
 		b.logErr("删除账号", err, "")
 		return nil, err
 	}
 	b.svc.CloseAllSessions(b.ctx)
 	b.logf("已删除账号")
-	return map[string]any{"ok": true, "openid": openid}, nil
+	return map[string]any{"ok": true, "id": ref, "openid": ref}, nil
 }
 
-func (b *Backend) QRCreate() (map[string]any, error) {
+func (b *Backend) LoginChannels() (map[string]any, error) {
+	if err := b.waitBundleReady(b.ctx); err != nil {
+		return map[string]any{"channels": []any{}, "error": err.Error()}, nil
+	}
+	channels, err := b.svc.LoginChannels(b.ctx)
+	if err != nil {
+		return map[string]any{"channels": []any{}, "error": err.Error()}, nil
+	}
+	items := make([]map[string]any, 0, len(channels))
+	hasPcmgr := false
+	for _, ch := range channels {
+		if !ch.Available || guiLoginChannelHidden(ch.ID, ch.Name) {
+			continue
+		}
+		if strings.EqualFold(strings.TrimSpace(ch.ID), "pcmgr") {
+			hasPcmgr = true
+		}
+		items = append(items, map[string]any{
+			"id":        ch.ID,
+			"name":      ch.Name,
+			"available": ch.Available,
+			"default":   ch.Default,
+		})
+	}
+	// Prefer PC Manager (pcmgr) as the default channel because App Store is
+	// hidden and pcmgr supports native direct launch without two-hop.
+	if hasPcmgr {
+		for _, item := range items {
+			id, _ := item["id"].(string)
+			item["default"] = strings.EqualFold(strings.TrimSpace(id), "pcmgr")
+		}
+	}
+	return map[string]any{"channels": items}, nil
+}
+
+func (b *Backend) QRCreate(channel string) (map[string]any, error) {
 	if err := b.waitBundleReady(b.ctx); err != nil {
 		b.logErr("二维码生成", err, "")
 		return nil, err
 	}
+	channel = strings.TrimSpace(channel)
+	if guiLoginChannelHidden(channel, "") {
+		return nil, fmt.Errorf("该登录渠道已下线或暂未开放，请使用电脑管家渠道")
+	}
+	if channel == "" {
+		channel = "pcmgr"
+	}
 	b.mu.Lock()
 	b.qrLastState = ""
 	b.mu.Unlock()
-	b.logfAlways("正在生成微信登录二维码…")
-	res, err := b.svc.LoginQRCreate(b.ctx)
+	b.logfAlways("正在生成微信登录二维码（渠道：%s）…", channel)
+	res, err := b.svc.LoginQRCreate(b.ctx, channel)
 	if err != nil {
 		b.logErr("二维码生成", err, "请确认授权服务已启动且网络可用")
 		return nil, err
 	}
-	b.logfAlways("新二维码已生成，请使用手机微信扫码")
+	if name, _ := res["channel_name"].(string); name != "" {
+		b.logfAlways("新二维码已生成（%s），请使用手机微信扫码", name)
+	} else {
+		b.logfAlways("新二维码已生成，请使用手机微信扫码")
+	}
 	return res, nil
 }
 

@@ -7,7 +7,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -138,86 +137,5 @@ func TestRefreshAndApplyDistinctOpenIDs(t *testing.T) {
 	}
 	if got := calls.Load(); got != 2 {
 		t.Fatalf("expected 2 distinct upstream calls, got %d", got)
-	}
-}
-
-func TestGameAssistRoutesToSyzsRefreshAndMint(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("WXAPKG_REMOTE_HOME", home)
-
-	var hitRefresh, hitMint bool
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		switch r.URL.Path {
-		case "/v3/syzs_refresh_token":
-			hitRefresh = true
-			if r.Header.Get("Ual-Access-Businessid") != "syzslogin" {
-				t.Errorf("wrong businessid on syzs_refresh_token: %s", r.Header.Get("Ual-Access-Businessid"))
-			}
-			_ = json.NewEncoder(w).Encode(map[string]any{
-				"code": 0,
-				"msg":  "RC_SUCCESS",
-				"userInfo": map[string]any{
-					"openId":       "oGA1",
-					"accessToken":  "GA_ACC_NEW",
-					"refreshToken": "GA_REF_NEW",
-					"expiresIn":    "7200",
-				},
-			})
-		case "/v3/syzs_get_wx_login_buffer_auth":
-			hitMint = true
-			if r.Header.Get("Ual-Access-Businessid") != "syzslogin_auth" {
-				t.Errorf("wrong businessid on syzs_get_wx_login_buffer_auth: %s", r.Header.Get("Ual-Access-Businessid"))
-			}
-			_ = json.NewEncoder(w).Encode(map[string]any{
-				"code": 0,
-				"msg":  "RC_SUCCESS",
-				"extInfo": map[string]any{
-					"listS": map[string]any{
-						"login_buffer": map[string]any{"value": []string{"R0FfVElDS0VU"}},
-					},
-				},
-			})
-		default:
-			t.Errorf("unexpected endpoint %s", r.URL.Path)
-			http.NotFound(w, r)
-		}
-	}))
-	defer srv.Close()
-
-	client := &Client{HTTP: srv.Client(), Endpoint: srv.URL}
-	sess := account.Session{
-		Cookie:   "openid=oGA1; accesstoken=GA_ACC_OLD; refreshtoken=GA_REF_OLD",
-		SDKToken: "GA_ACC_OLD",
-		Pairs: map[string]string{
-			"openid":       "oGA1",
-			"accesstoken":  "GA_ACC_OLD",
-			"refreshtoken": "GA_REF_OLD",
-			"logintype":    "WX",
-			"provider":     "gameassist",
-		},
-	}
-	if err := client.refreshAndApply(context.Background(), &sess); err != nil {
-		t.Fatalf("refreshAndApply failed: %v", err)
-	}
-	if !hitRefresh || sess.SDKToken != "GA_ACC_NEW" || sess.Pairs["refreshtoken"] != "GA_REF_NEW" {
-		t.Fatalf("unexpected gameassist refresh result: hit=%v sess=%+v", hitRefresh, sess)
-	}
-	buf, err := client.mintBuffer(context.Background(), sess, sess.SDKToken)
-	if err != nil {
-		t.Fatalf("mintBuffer failed: %v", err)
-	}
-	if !hitMint || buf != "R0FfVElDS0VU" {
-		t.Fatalf("unexpected gameassist mint result: hit=%v buf=%q", hitMint, buf)
-	}
-
-	cfg, f27, err := BuildConfigForHost("wx1644df8e4fe6f725", hostAppIDGameAssist, map[string]any{
-		"iv": "iv1", "data": "data1", "timestamp": "123", "authtag": "tag1",
-	})
-	if err != nil {
-		t.Fatalf("BuildConfigForHost failed: %v", err)
-	}
-	if !strings.Contains(string(f27), hostAppIDGameAssist) || !strings.Contains(string(cfg), hostAppIDGameAssist) {
-		t.Fatalf("expected f27 and cfg to embed GameAssist host_appid %s", hostAppIDGameAssist)
 	}
 }

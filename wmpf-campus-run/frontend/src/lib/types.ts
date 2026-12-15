@@ -69,7 +69,10 @@ export interface TrackSummary {
 
 export interface AccountView {
   id?: string;
-  openid: string;
+  identity?: string;
+  openid?: string;
+  provider?: string;
+  provider_name?: string;
   nickname?: string;
   nickName?: string;
   avatar?: string;
@@ -77,6 +80,18 @@ export interface AccountView {
   online: boolean;
   current?: boolean;
   last_checked_at?: number;
+}
+
+export interface ChannelOption {
+  id: string;
+  name: string;
+  available?: boolean;
+  default?: boolean;
+}
+
+export interface LoginChannelsResp {
+  channels?: ChannelOption[];
+  error?: string;
 }
 
 export interface LoginStatusResp {
@@ -147,14 +162,19 @@ export interface QRCreateResp {
   image_base64: string;
   ttl_seconds: number;
   expires_at: number;
+  product?: string;
+  channel_name?: string;
   healthy?: boolean;
 }
 
 export interface QRPollResp {
   status: string;
+  id?: string;
   nickname?: string;
   avatar?: string;
   openid?: string;
+  provider?: string;
+  provider_name?: string;
   message?: string;
 }
 

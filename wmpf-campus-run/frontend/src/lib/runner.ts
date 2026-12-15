@@ -23,6 +23,7 @@ import {
 } from './routeMath';
 import type {
   BootstrapResp,
+  ChannelOption,
   LoadedRoute,
   LogEntry,
   LogLevel,
@@ -312,25 +313,30 @@ export class CampusRunController {
     return this.bridge.loginStatus();
   }
 
+  async getLoginChannels(): Promise<ChannelOption[]> {
+    const res = await this.bridge.loginChannels();
+    return Array.isArray(res?.channels) ? res.channels : [];
+  }
+
   async refreshAccount(): Promise<LoginStatusResp> {
     await this.bridge.refreshAccount();
     return this.bridge.loginStatus();
   }
 
-  async selectAccount(openid: string): Promise<LoginStatusResp> {
+  async selectAccount(ref: string): Promise<LoginStatusResp> {
     this.stopRunner();
-    await this.bridge.selectAccount(openid);
+    await this.bridge.selectAccount(ref);
     return this.bridge.loginStatus();
   }
 
-  async deleteAccount(openid: string): Promise<LoginStatusResp> {
+  async deleteAccount(ref: string): Promise<LoginStatusResp> {
     this.stopRunner();
-    await this.bridge.deleteAccount(openid);
+    await this.bridge.deleteAccount(ref);
     return this.bridge.loginStatus();
   }
 
-  async createQR(): Promise<QRCreateResp> {
-    return this.bridge.qrCreate();
+  async createQR(channel = ''): Promise<QRCreateResp> {
+    return this.bridge.qrCreate(channel);
   }
 
   async pollQR(sessionId: string): Promise<QRPollResp> {
@@ -429,7 +435,7 @@ export class CampusRunController {
           launching: true,
           stage,
           nextCpStatus: `正在拉起小程序（首次冷启动约需 15~30 秒，已等待 ${sec}s）…`,
-          rawTicker: `[LAUNCH] 正在初始化 WMPF 运行库并二跳进入「体锻打卡」（已耗时 ${sec}s，请耐心等待）…`,
+          rawTicker: `[LAUNCH] 正在初始化 WMPF 运行库并拉起「体锻打卡」（已耗时 ${sec}s，请耐心等待）…`,
         });
       };
       emitLaunchProgress();

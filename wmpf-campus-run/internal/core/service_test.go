@@ -2,8 +2,11 @@ package core
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +15,8 @@ import (
 	"time"
 
 	"wmpfworkbench/internal/app"
+	"wmpfworkbench/internal/config"
+	"wmpfworkbench/internal/dumpclient"
 	"wmpfworkbench/internal/hostruntime"
 	"wmpfworkbench/internal/launch"
 )
@@ -37,6 +42,12 @@ func TestSubtractedServiceDisablesOnSetupDynamicHooksAndIsolatesDumpPort(t *test
 	}
 	if svc.Dump.BaseURL() == "http://127.0.0.1:8788" {
 		t.Fatalf("expected isolated dump port != 8788, got %s", svc.Dump.BaseURL())
+	}
+
+	fakeNewDump := filepath.Join(p.Data, "bin", "versions", "newhash", "wxapkg-dump.exe")
+	svc.ApplyHelperPaths(map[string]string{"wxapkg-dump.exe": fakeNewDump})
+	if got := svc.Dump.ExePath(); got != fakeNewDump {
+		t.Fatalf("ApplyHelperPaths did not propagate wxapkg-dump.exe: got %q want %q", got, fakeNewDump)
 	}
 }
 
@@ -234,5 +245,108 @@ func TestTwoHopWaitBridgeReadyReturnsReadyFailureForAutoRetry(t *testing.T) {
 	}
 	if rt.launches != 2 {
 		t.Fatalf("expected two-hop launch to auto-retry once on host_timeout, got launches=%d (err=%v)", rt.launches, err)
+	}
+}
+
+func TestLoginStatusAndQRPreservePcmgrIdentityWithoutOpenID(t *testing.T) {
+	fakeExe := filepath.Join(t.TempDir(), "wxapkg-dump.exe")
+	var gotProduct string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("x-api-protocol", "1")
+		switch r.URL.Path {
+		case "/api/health":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"ok": true, "command": "health", "version": "1.0.1", "protocol": 1,
+				"data": map[string]any{"version": "1.0.1", "exe": fakeExe, "pid": os.Getpid()},
+			})
+		case "/api/ilink/account/keepalive":
+			if r.Method == http.MethodOptions {
+				w.Header().Set("Allow", "POST, OPTIONS")
+				_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "command": "keepalive"})
+				return
+			}
+		case "/api/ilink/channels":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"ok": true, "command": "ilink channels", "version": "1.0.1", "protocol": 1,
+				"data": map[string]any{
+					"channels": []map[string]any{
+						{"id": "appstore", "name": "应用宝", "available": true, "default": true},
+						{"id": "pcmgr", "name": "电脑管家", "available": true, "default": false},
+					},
+				},
+			})
+		case "/api/ilink/login/qr":
+			var body map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			gotProduct, _ = body["product"].(string)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"ok": true, "command": "ilink login qr", "version": "1.0.1", "protocol": 1,
+				"data": map[string]any{
+					"sessionId": "sid-pcmgr", "qrContent": "https://open.weixin.qq.com/qr",
+					"qrImage": "AAAA", "expiresIn": 240, "product": "pcmgr", "channelName": "电脑管家",
+				},
+			})
+		case "/api/ilink/login/check":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"ok": true, "command": "ilink login check", "version": "1.0.1", "protocol": 1,
+				"data": map[string]any{
+					"status": "confirmed", "openid": "", "nickName": "管家用户",
+				},
+			})
+		case "/api/ilink/status":
+			acc := map[string]any{
+				"nickName": "管家用户", "openid": "", "identity": "pcmgr:987654",
+				"provider": "pcmgr", "providerName": "电脑管家",
+				"status": "在线", "online": true, "current": true,
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"ok": true, "command": "ilink status", "version": "1.0.1", "protocol": 1,
+				"data": map[string]any{
+					"implementation": "native", "account": acc, "accounts": []any{acc},
+				},
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	dir := t.TempDir()
+	p, err := app.Resolve(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := New(p)
+	defer svc.Close()
+	svc.Dump = dumpclient.New(dumpclient.Options{BaseURL: srv.URL, ExePath: fakeExe, AutoStart: false})
+
+	ch, err := svc.LoginChannels(context.Background())
+	if err != nil || len(ch) != 2 {
+		t.Fatalf("LoginChannels err=%v ch=%+v", err, ch)
+	}
+	qr, err := svc.LoginQRCreate(context.Background(), "pcmgr")
+	if err != nil || gotProduct != "pcmgr" || qr["channel_name"] != "电脑管家" {
+		t.Fatalf("LoginQRCreate err=%v gotProduct=%q qr=%+v", err, gotProduct, qr)
+	}
+	poll, err := svc.LoginQRPoll(context.Background(), "sid-pcmgr")
+	if err != nil || poll["status"] != "confirmed" || poll["id"] != "pcmgr:987654" {
+		t.Fatalf("LoginQRPoll err=%v poll=%+v", err, poll)
+	}
+	vals, _ := svc.Config.Read()
+	if config.String(vals, "selected_account") != "pcmgr:987654" {
+		t.Fatalf("selected_account=%q want pcmgr:987654", config.String(vals, "selected_account"))
+	}
+	confirmed, err := svc.LoginQRConfirm(context.Background(), "sid-pcmgr")
+	if err != nil || confirmed["id"] != "pcmgr:987654" {
+		t.Fatalf("LoginQRConfirm err=%v confirmed=%+v", err, confirmed)
+	}
+	st, err := svc.LoginStatus(context.Background())
+	if err != nil {
+		t.Fatalf("LoginStatus err=%v", err)
+	}
+	accs, _ := st["accounts"].([]map[string]any)
+	if len(accs) != 1 || accs[0]["id"] != "pcmgr:987654" || accs[0]["provider_name"] != "电脑管家" {
+		t.Fatalf("expected pcmgr account without openid to be preserved, got %+v", accs)
 	}
 }

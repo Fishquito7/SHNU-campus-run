@@ -405,8 +405,13 @@ test('Login-page non-injection guard: NEVER injects while on pages/login/index, 
     },
     async loginStatus() {
       return {
-        accounts: [{ openid: 'ow_test', nickname: 'Tester', online: true, current: true }],
+        accounts: [{ id: 'pcmgr:1001', openid: '', provider: 'pcmgr', provider_name: '电脑管家', nickname: 'Tester', online: true, current: true }],
         login_service: { healthy: true, running: true },
+      };
+    },
+    async loginChannels() {
+      return {
+        channels: [{ id: 'pcmgr', name: '电脑管家', available: true, default: true }],
       };
     },
     async refreshAccount() {
@@ -528,7 +533,10 @@ test('Concurrent launch and starting empty-target bridge NEVER trigger closeSess
       return { healthy: true };
     },
     async loginStatus() {
-      return { accounts: [{ openid: 'ow_test', nickname: 'Tester', online: true, current: true }] };
+      return { accounts: [{ id: 'pcmgr:1001', openid: '', provider: 'pcmgr', nickname: 'Tester', online: true, current: true }] };
+    },
+    async loginChannels() {
+      return { channels: [{ id: 'pcmgr', name: '电脑管家', available: true, default: true }] };
     },
     async refreshAccount() {
       return { ok: true };

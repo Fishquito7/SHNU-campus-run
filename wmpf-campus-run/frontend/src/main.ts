@@ -42,6 +42,17 @@ let launchActionBusy = false;
 let lastTelemetry: RunnerTelemetry | null = null;
 let lastDumpReachable = false;
 let startupInitActive = true;
+const CHANNEL_STORAGE_KEY = 'shnuQrChannel';
+const HIDDEN_CHANNEL_TOKENS = new Set([
+  'appstore',
+  'yyb',
+  '应用宝',
+  'qbbrowser',
+  'qqbrowser',
+  'qq',
+  'qq浏览器',
+  'qq 浏览器',
+]);
 const ONE_CLICK_LABEL = '🚀 一键拉起小程序并等待登录后开跑';
 const MAX_CONSOLE_LINES = 1000;
 
@@ -168,24 +179,34 @@ function renderAccounts(data: LoginStatusResp): void {
   }
   box.innerHTML = '';
   for (const acc of list) {
-    const isCur = Boolean(acc.current || (data.selected_account && acc.openid === data.selected_account));
-    const displayName = acc.nickname || acc.nickName || acc.openid;
+    const ref = acc.id || acc.identity || acc.openid || '';
+    if (!ref) continue;
+    const isCur = Boolean(
+      acc.current ||
+        (data.selected_account &&
+          (ref === data.selected_account || (acc.openid && acc.openid === data.selected_account)))
+    );
+    const displayName = acc.nickname || acc.nickName || acc.openid || ref;
     const item = document.createElement('div');
     item.className = 'acc-item' + (isCur ? ' current' : '');
     const avatarHtml = acc.avatar
       ? `<img class="acc-avatar" src="${escapeHtml(acc.avatar)}" />`
       : '<div class="acc-avatar"></div>';
+    const chanBadge = acc.provider_name
+      ? `<span class="tag chan">${escapeHtml(acc.provider_name)}</span>`
+      : '';
     item.innerHTML =
       avatarHtml +
       '<div class="acc-meta">' +
       `<div class="acc-name">${escapeHtml(displayName)}</div>` +
       '<div class="acc-sub">' +
       `<span class="tag ${acc.online ? 'online' : 'offline'}">${acc.online ? '在线' : '离线'}</span>` +
+      chanBadge +
       (isCur ? '<span class="tag cur">当前</span>' : '') +
       '</div></div>' +
       '<div class="btn-row">' +
-      (isCur ? '' : `<button class="btn sm" data-act="select" data-openid="${escapeHtml(acc.openid)}">切换</button>`) +
-      `<button class="btn sm danger" data-act="delete" data-openid="${escapeHtml(acc.openid)}" aria-label="删除账号" title="删除账号">×</button>` +
+      (isCur ? '' : `<button class="btn sm" data-act="select" data-ref="${escapeHtml(ref)}">切换</button>`) +
+      `<button class="btn sm danger" data-act="delete" data-ref="${escapeHtml(ref)}" aria-label="删除账号" title="删除账号">×</button>` +
       '</div>';
 
     const sw = item.querySelector<HTMLButtonElement>('button[data-act="select"]');
@@ -193,7 +214,7 @@ function renderAccounts(data: LoginStatusResp): void {
       sw.addEventListener('click', async () => {
         sw.disabled = true;
         try {
-          const updated = await controller.selectAccount(acc.openid);
+          const updated = await controller.selectAccount(ref);
           renderAccounts(updated);
         } catch (e) {
           controller.appendLog('err', 'ui', `切换账号失败: ${errMsg(e)}`);
@@ -205,7 +226,7 @@ function renderAccounts(data: LoginStatusResp): void {
       del.addEventListener('click', async () => {
         del.disabled = true;
         try {
-          const updated = await controller.deleteAccount(acc.openid);
+          const updated = await controller.deleteAccount(ref);
           renderAccounts(updated);
         } catch (e) {
           controller.appendLog('err', 'ui', `移除账号失败: ${errMsg(e)}`);
@@ -213,6 +234,51 @@ function renderAccounts(data: LoginStatusResp): void {
       });
     }
     box.appendChild(item);
+  }
+}
+
+function isHiddenLoginChannel(id?: string, name?: string): boolean {
+  return (
+    HIDDEN_CHANNEL_TOKENS.has(String(id || '').trim().toLowerCase()) ||
+    HIDDEN_CHANNEL_TOKENS.has(String(name || '').trim().toLowerCase())
+  );
+}
+
+function selectedLoginChannel(): string {
+  const sel = byId<HTMLSelectElement>('qrChannelSelect');
+  return sel.value || 'pcmgr';
+}
+
+async function loadChannels(): Promise<void> {
+  const row = byId<HTMLDivElement>('qrChannelRow');
+  const sel = byId<HTMLSelectElement>('qrChannelSelect');
+  try {
+    const raw = await controller.getLoginChannels();
+    const channels = raw.filter((c) => c.available !== false && !isHiddenLoginChannel(c.id, c.name));
+    if (channels.length === 0) {
+      row.style.display = 'none';
+      return;
+    }
+    const prev = sel.value || localStorage.getItem(CHANNEL_STORAGE_KEY) || '';
+    sel.innerHTML = '';
+    for (const ch of channels) {
+      const opt = document.createElement('option');
+      opt.value = ch.id;
+      opt.textContent = ch.name || ch.id;
+      sel.appendChild(opt);
+    }
+    if (prev && channels.some((c) => c.id === prev)) {
+      sel.value = prev;
+    } else {
+      const preferred =
+        channels.find((c) => c.default) ||
+        channels.find((c) => c.id === 'pcmgr') ||
+        channels[0];
+      sel.value = preferred.id;
+    }
+    row.style.display = 'flex';
+  } catch {
+    // Keep hidden until sidecar is ready.
   }
 }
 
@@ -274,7 +340,7 @@ async function pollLoop(gen: number, sessionId: string): Promise<void> {
         box.className = 'qr-box done';
         box.textContent = '✓ 登录成功';
         byId<HTMLDivElement>('qrBarFill').style.width = '100%';
-        byId('qrStatus').textContent = `登录成功：${res.nickname || res.openid || ''}`;
+        byId('qrStatus').textContent = `登录成功：${res.nickname || res.openid || res.id || '微信账号'}`;
         const acc = await controller.getLoginStatus();
         renderAccounts(acc);
         return;
@@ -310,18 +376,24 @@ async function createQR(): Promise<void> {
   }
   const box = byId('qrBox');
   const btn = byId<HTMLButtonElement>('btnCreateQr');
+  const chanSel = byId<HTMLSelectElement>('qrChannelSelect');
+  const channel = selectedLoginChannel();
   box.className = 'qr-box';
   box.textContent = '正在请求登录二维码…';
   byId('qrStatus').textContent = '正在生成二维码…';
   byId<HTMLDivElement>('qrBarFill').style.width = '0%';
   btn.disabled = true;
+  chanSel.disabled = true;
 
   try {
-    const qr = await controller.createQR();
+    const qr = await controller.createQR(channel);
     if (gen !== qrGen) return;
     box.className = 'qr-box ready';
     box.innerHTML = `<img src="${escapeHtml(qr.image_base64)}" alt="微信登录二维码" />`;
-    byId('qrStatus').textContent = '请使用手机微信扫描二维码';
+    const chanLabel = qr.channel_name || channel;
+    byId('qrStatus').textContent = chanLabel
+      ? `请使用手机微信扫描二维码（${chanLabel}）`
+      : '请使用手机微信扫描二维码';
     const totalMs = Math.max(30_000, (qr.ttl_seconds || 240) * 1000);
     const startMs = Date.now();
     qrTimer = setInterval(() => {
@@ -339,6 +411,7 @@ async function createQR(): Promise<void> {
     byId('qrStatus').textContent = `失败: ${errMsg(e)}`;
   } finally {
     btn.disabled = false;
+    chanSel.disabled = false;
   }
 }
 
@@ -355,6 +428,10 @@ function readRunOptions(): RunOptions {
 function wireEvents(): void {
   byId('btnCreateQr').addEventListener('click', () => {
     void createQR();
+  });
+  byId<HTMLSelectElement>('qrChannelSelect').addEventListener('change', (ev) => {
+    const val = (ev.target as HTMLSelectElement).value;
+    if (val) localStorage.setItem(CHANNEL_STORAGE_KEY, val);
   });
 
   const closeKeepAliveModal = () => byId('keepAliveModal').classList.remove('open');
@@ -508,6 +585,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   }
   await loadRoutes();
   await refreshAll();
+  await loadChannels();
 
   const pollHealth = async () => {
     if (pollBusy) return;
@@ -517,7 +595,7 @@ window.addEventListener('DOMContentLoaded', async () => {
       renderHealth(h);
       if (h.dump_reachable && !lastDumpReachable) {
         lastDumpReachable = true;
-        const acc = await controller.getLoginStatus();
+        const [acc] = await Promise.all([controller.getLoginStatus(), loadChannels()]);
         renderAccounts(acc);
       } else if (!h.dump_reachable) {
         lastDumpReachable = false;

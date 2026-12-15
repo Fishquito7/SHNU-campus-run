@@ -30,7 +30,6 @@ import (
 	"wmpfworkbench/internal/dumpclient"
 	"wmpfworkbench/internal/hostruntime"
 	"wmpfworkbench/internal/launch"
-	"wmpfworkbench/internal/qrlogin"
 )
 
 type Runtime interface {
@@ -98,7 +97,6 @@ type Service struct {
 	Config        *config.Store
 	Account       *account.Client
 	Dump          *dumpclient.Client
-	QRLogin       *qrlogin.Service
 	Runtime       Runtime
 	RemoteHome    string
 	DumpWorkspace string
@@ -158,7 +156,6 @@ func New(p app.Paths) *Service {
 		ManagedDir: filepath.Join(p.Data, "bin"),
 	})
 
-	qrLogin := qrlogin.New(remoteHome)
 	launchClient := launch.New(acc)
 	runtimeManager := hostruntime.New(p, cfg, acc)
 	// Intentionally leave runtimeManager.OnSetup == nil so zero hooks are injected
@@ -174,7 +171,6 @@ func New(p app.Paths) *Service {
 		Config:        cfg,
 		Account:       acc,
 		Dump:          dump,
-		QRLogin:       qrLogin,
 		Runtime:       runtimeManager,
 		RemoteHome:    remoteHome,
 		DumpWorkspace: workspace,
@@ -191,7 +187,7 @@ func (s *Service) logf(format string, args ...any) {
 	}
 }
 
-// ApplyHelperPaths updates hostruntime helper paths after asynchronous bundle extraction.
+// ApplyHelperPaths updates hostruntime and dumpclient helper paths after asynchronous bundle extraction.
 func (s *Service) ApplyHelperPaths(paths map[string]string) {
 	if s == nil || len(paths) == 0 {
 		return
@@ -202,6 +198,11 @@ func (s *Service) ApplyHelperPaths(paths map[string]string) {
 		}
 		if v := paths["wmpfhost_integrated.exe"]; v != "" {
 			rt.Host = v
+		}
+	}
+	if s.Dump != nil {
+		if v := paths["wxapkg-dump.exe"]; v != "" {
+			s.Dump.SetExePath(v)
 		}
 	}
 }
@@ -251,11 +252,11 @@ func (s *Service) Close() {
 	}
 }
 
-// --- Account & QR Login (built-in pure-Go GameAssist/syzslogin service) ---
+// --- Account & QR Login (upstream WMPFWorkbench-go wxapkg-dump sidecar) ---
 
 func (s *Service) LoginEnsure(ctx context.Context) error {
-	if s.QRLogin != nil {
-		return s.QRLogin.Ensure(ctx)
+	if s.Dump == nil {
+		return errors.New("授权服务未初始化")
 	}
 	return s.Dump.Ensure(ctx)
 }
@@ -267,9 +268,6 @@ func (s *Service) LoginStop() {
 }
 
 func (s *Service) LoginURL() string {
-	if s.QRLogin != nil {
-		return s.QRLogin.Label()
-	}
 	if s.Dump != nil {
 		return s.Dump.BaseURL()
 	}
@@ -277,38 +275,45 @@ func (s *Service) LoginURL() string {
 }
 
 func (s *Service) LoginReachable(ctx context.Context) bool {
-	if s.QRLogin != nil {
-		return s.QRLogin.Ensure(ctx) == nil
-	}
 	return s.Dump != nil && s.Dump.Reachable(ctx)
 }
 
 func (s *Service) KeepAliveAccount(ctx context.Context) (dumpclient.KeepAliveResult, error) {
-	if s.QRLogin != nil {
-		return s.QRLogin.KeepAlive(ctx)
+	if s.Dump == nil {
+		return dumpclient.KeepAliveResult{}, errors.New("授权服务未初始化")
 	}
 	return s.Dump.KeepAlive(ctx)
 }
 
 func (s *Service) DumpStatus(ctx context.Context) (dumpclient.Status, error) {
-	if s.QRLogin != nil {
-		return s.QRLogin.Status(ctx)
+	if s.Dump == nil {
+		return dumpclient.Status{}, errors.New("授权服务未初始化")
 	}
 	return s.Dump.Status(ctx)
 }
 
-func (s *Service) SelectLoginAccount(ctx context.Context, openid string) error {
-	if s.QRLogin != nil {
-		return s.QRLogin.SelectAccount(openid)
+func (s *Service) SelectLoginAccount(ctx context.Context, ref string) error {
+	if s.Dump == nil {
+		return errors.New("授权服务未初始化")
 	}
-	return s.Dump.SelectAccount(ctx, openid)
+	return s.Dump.SelectAccount(ctx, ref)
 }
 
-func (s *Service) DeleteLoginAccount(ctx context.Context, openid string) error {
-	if s.QRLogin != nil {
-		return s.QRLogin.DeleteAccount(openid)
+func (s *Service) DeleteLoginAccount(ctx context.Context, ref string) error {
+	if s.Dump == nil {
+		return errors.New("授权服务未初始化")
 	}
-	return s.Dump.DeleteAccount(ctx, openid)
+	return s.Dump.DeleteAccount(ctx, ref)
+}
+
+func (s *Service) LoginChannels(ctx context.Context) ([]dumpclient.ChannelOption, error) {
+	if s.Dump == nil {
+		return nil, errors.New("授权服务未初始化")
+	}
+	if err := s.Dump.Ensure(ctx); err != nil {
+		return nil, err
+	}
+	return s.Dump.Channels(ctx)
 }
 
 func (s *Service) MarkAccountChecked() int64 {
@@ -334,19 +339,11 @@ func normalizeQRImage(raw string) (image, kind, imageURL string) {
 	return "data:image/png;base64," + raw, "base64", ""
 }
 
-func (s *Service) LoginQRCreate(ctx context.Context) (map[string]any, error) {
+func (s *Service) LoginQRCreate(ctx context.Context, channel string) (map[string]any, error) {
 	if err := s.LoginEnsure(ctx); err != nil {
 		return nil, err
 	}
-	var (
-		q   dumpclient.LoginQR
-		err error
-	)
-	if s.QRLogin != nil {
-		q, err = s.QRLogin.CreateQR(ctx)
-	} else {
-		q, err = s.Dump.LoginQR(ctx)
-	}
+	q, err := s.Dump.LoginQR(ctx, channel)
 	if err != nil {
 		return nil, err
 	}
@@ -355,6 +352,13 @@ func (s *Service) LoginQRCreate(ctx context.Context) (map[string]any, error) {
 	if ttl <= 0 {
 		ttl = 240
 	}
+	product := strings.TrimSpace(q.Product)
+	if product == "" {
+		product = strings.TrimSpace(channel)
+	}
+	if product == "" {
+		product = "appstore"
+	}
 	return map[string]any{
 		"session_id":   q.SessionID,
 		"image_base64": img,
@@ -362,6 +366,8 @@ func (s *Service) LoginQRCreate(ctx context.Context) (map[string]any, error) {
 		"image_url":    imageURL,
 		"qr_content":   q.QRContent,
 		"expires_in":   q.ExpiresIn,
+		"product":      product,
+		"channel_name": q.ChannelName,
 		"ttl_seconds":  ttl,
 		"expires_at":   time.Now().Add(time.Duration(ttl) * time.Second).UnixMilli(),
 		"healthy":      true,
@@ -369,15 +375,10 @@ func (s *Service) LoginQRCreate(ctx context.Context) (map[string]any, error) {
 }
 
 func (s *Service) LoginQRPoll(ctx context.Context, sid string) (map[string]any, error) {
-	var (
-		r   dumpclient.LoginCheck
-		err error
-	)
-	if s.QRLogin != nil {
-		r, err = s.QRLogin.CheckQR(ctx, sid)
-	} else {
-		r, err = s.Dump.CheckQR(ctx, sid)
+	if s.Dump == nil {
+		return nil, errors.New("授权服务未初始化")
 	}
+	r, err := s.Dump.CheckQR(ctx, sid)
 	if err != nil {
 		return nil, err
 	}
@@ -385,26 +386,42 @@ func (s *Service) LoginQRPoll(ctx context.Context, sid string) (map[string]any, 
 	if status == "scanned" {
 		status = "authorized"
 	}
-	if status == "confirmed" && r.OpenID != "" {
-		_, _ = s.Config.Update(ctx, map[string]any{"selected_account": r.OpenID})
-		s.mu.Lock()
-		s.lastQRIdentity = map[string]any{
-			"id":       r.OpenID,
-			"openid":   r.OpenID,
-			"nickname": r.NickName,
-			"avatar":   r.Avatar,
-			"status":   "confirmed",
+	id, provider, providerName := r.OpenID, "", ""
+	if status == "confirmed" {
+		// Read back the stored account so channel-scoped identity (e.g. pcmgr:<id>)
+		// is preserved even when the channel has no WeChat openid.
+		if st, serr := s.Dump.Status(ctx); serr == nil && st.Account != nil {
+			if ref := st.Account.Ref(); ref != "" {
+				id = ref
+			}
+			provider, providerName = st.Account.Provider, st.Account.ProviderName
 		}
-		s.mu.Unlock()
+		if id != "" {
+			_, _ = s.Config.Update(ctx, map[string]any{"selected_account": id})
+			s.mu.Lock()
+			s.lastQRIdentity = map[string]any{
+				"id":            id,
+				"openid":        r.OpenID,
+				"nickname":      r.NickName,
+				"avatar":        r.Avatar,
+				"provider":      provider,
+				"provider_name": providerName,
+				"status":        "confirmed",
+			}
+			s.mu.Unlock()
+		}
 	}
 	return map[string]any{
-		"status":   status,
-		"state":    status,
-		"code":     status,
-		"nickname": r.NickName,
-		"avatar":   r.Avatar,
-		"openid":   r.OpenID,
-		"message":  r.Message,
+		"status":        status,
+		"state":         status,
+		"code":          status,
+		"id":            id,
+		"nickname":      r.NickName,
+		"avatar":        r.Avatar,
+		"openid":        r.OpenID,
+		"provider":      provider,
+		"provider_name": providerName,
+		"message":       r.Message,
 	}, nil
 }
 
@@ -421,13 +438,26 @@ func (s *Service) LoginQRConfirm(ctx context.Context, sid string) (map[string]an
 		return nil, err
 	}
 	openid, nick := "", ""
+	id, provider, providerName := "", "", ""
 	if st.Account != nil {
 		openid, nick = st.Account.OpenID, st.Account.NickName
+		id = st.Account.Ref()
+		provider, providerName = st.Account.Provider, st.Account.ProviderName
 	}
-	if openid != "" {
-		_, _ = s.Config.Update(ctx, map[string]any{"selected_account": openid})
+	if id == "" {
+		id = openid
 	}
-	return map[string]any{"id": openid, "openid": openid, "nickname": nick, "status": "confirmed"}, nil
+	if id != "" {
+		_, _ = s.Config.Update(ctx, map[string]any{"selected_account": id})
+	}
+	return map[string]any{
+		"id":            id,
+		"openid":        openid,
+		"nickname":      nick,
+		"provider":      provider,
+		"provider_name": providerName,
+		"status":        "confirmed",
+	}, nil
 }
 
 func dumpAccountDiagnostics() map[string]any {
@@ -462,7 +492,7 @@ func (s *Service) loginStatusShell(selected string, err error) map[string]any {
 func (s *Service) LoginStatus(ctx context.Context) (map[string]any, error) {
 	values, _ := s.Config.Read()
 	selected := config.String(values, "selected_account")
-	if s.QRLogin == nil && s.Dump == nil {
+	if s.Dump == nil {
 		out := s.loginStatusShell(selected, errors.New("授权服务未初始化"))
 		out["login_service"] = map[string]any{"running": false, "healthy": false}
 		return out, nil
@@ -486,14 +516,21 @@ func (s *Service) LoginStatus(ctx context.Context) (map[string]any, error) {
 	checked := s.lastAccountCheck
 	s.mu.Unlock()
 	view := func(a dumpclient.AccountView) map[string]any {
+		id := a.Ref()
+		if id == "" {
+			id = a.OpenID
+		}
 		row := map[string]any{
-			"id":       a.OpenID,
-			"openid":   a.OpenID,
-			"nickname": a.NickName,
-			"avatar":   a.Avatar,
-			"status":   a.Status,
-			"online":   a.Online,
-			"current":  a.Current,
+			"id":            id,
+			"identity":      id,
+			"openid":        a.OpenID,
+			"nickname":      a.NickName,
+			"avatar":        a.Avatar,
+			"provider":      a.Provider,
+			"provider_name": a.ProviderName,
+			"status":        a.Status,
+			"online":        a.Online,
+			"current":       a.Current,
 		}
 		if !checked.IsZero() {
 			row["last_checked_at"] = checked.Unix()
@@ -503,13 +540,14 @@ func (s *Service) LoginStatus(ctx context.Context) (map[string]any, error) {
 		return row
 	}
 	accounts := []map[string]any{}
+	// Key by channel identity, not openid: PC Manager accounts have no WeChat openid.
 	if len(st.Accounts) > 0 {
 		for _, a := range st.Accounts {
-			if a.OpenID != "" {
+			if a.Ref() != "" {
 				accounts = append(accounts, view(a))
 			}
 		}
-	} else if st.Account != nil && st.Account.OpenID != "" {
+	} else if st.Account != nil && st.Account.Ref() != "" {
 		accounts = append(accounts, view(*st.Account))
 	}
 	out := s.loginStatusShell(selected, nil)
@@ -738,6 +776,52 @@ func (s *Service) isManuallyClosed(sessionID string) bool {
 	return s.manualClosed[sessionID]
 }
 
+func (s *Service) startDirectLaunchHeartbeat(ctx context.Context, sessionID string) func() {
+	done := make(chan struct{})
+	var once sync.Once
+	go func() {
+		started := time.Now()
+		ticker := time.NewTicker(4 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				sec := int(time.Since(started).Seconds())
+				for _, row := range s.Sessions() {
+					if id, _ := row["session_id"].(string); id != sessionID {
+						continue
+					}
+					workerStarted, _ := row["worker_started"].(bool)
+					hostConnected, _ := row["host_connected"].(bool)
+					loginOK, _ := row["login_ok"].(bool)
+					setup, _ := row["setup_seen"].(bool)
+					cdpOK, _ := row["cdp_ok"].(bool)
+					switch {
+					case !workerStarted:
+						s.logf("正在启动 WMPF 观测器与宿主进程（已耗时 %ds）…", sec)
+					case !hostConnected:
+						s.logf("正在拉起小程序运行库进程（已耗时 %ds）…", sec)
+					case !loginOK:
+						s.logf("运行库已连接，正在初始化微信登录态（已耗时 %ds，首次约需 15~30 秒）…", sec)
+					case !setup && !cdpOK:
+						s.logf("微信登录态已就绪，正在等待小程序窗口与调试桥上线（已耗时 %ds）…", sec)
+					default:
+						s.logf("调试桥已连接，正在等待小程序页面初始化完成（已耗时 %ds）…", sec)
+					}
+					break
+				}
+			}
+		}
+	}()
+	return func() {
+		once.Do(func() { close(done) })
+	}
+}
+
 func (s *Service) waitBridgeReady(ctx context.Context, sessionID string) (any, error) {
 	waitCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
@@ -952,6 +1036,8 @@ func (s *Service) finishTwoHopWindow(ctx context.Context, sid string, hop *twoHo
 		s.closeBridgeSession(sid, hop.LauncherAppID)
 	}
 	clearNativeJumpHookForSession(s.hostControlID(sid))
+	clearNativeJumpHookForSession(sid)
+	clearGlobalNativeJumpHook()
 	hop.TargetActive = true
 	hop.BridgeClosed = true
 	s.markTwoHop(sid, func(h *twoHopSession) {
@@ -1024,9 +1110,9 @@ func (s *Service) Launch(ctx context.Context, target, entryPath string, seconds 
 	listing, twoHop, listErr := s.launchListing(ctx, target)
 	if listErr != nil || listing.State == "invalid" {
 		if listErr != nil {
-			return nil, fmt.Errorf("应用宝详情校验失败：%w", listErr)
+			return nil, fmt.Errorf("启动信息校验失败：%w", listErr)
 		}
-		return nil, errors.New("应用宝详情校验失败，请检查网络连接或微信登录状态")
+		return nil, errors.New("启动信息校验失败，请检查网络连接或微信登录状态")
 	}
 
 	launchAppID := target
@@ -1082,10 +1168,20 @@ func (s *Service) Launch(ctx context.Context, target, entryPath string, seconds 
 			_, _ = sh.SetAppWindowHidden(sid, target, true)
 		}
 	}
+	cleanupTwoHopFailure := func(sid string) {
+		if sh := s.sharedHost(); sh != nil && sh.IsSharedHostSession(sid) {
+			_, _ = sh.CloseAppletOnHost(sid, hop.LauncherAppID)
+		} else {
+			s.closeBridgeSession(sid, hop.LauncherAppID)
+		}
+		clearNativeJumpHookForSession(s.hostControlID(sid))
+		clearNativeJumpHookForSession(sid)
+		clearGlobalNativeJumpHook()
+	}
 	completeTwoHop := func(sid string) (any, error) {
 		s.logf("跳板调试桥已就绪，正在二跳切换至目标小程序 %s…", target)
 		if _, err := s.connect(ctx, s.sessionWebsocket(sid)); err != nil {
-			clearNativeJumpHookForSession(s.hostControlID(sid))
+			cleanupTwoHopFailure(sid)
 			return annotateLaunch(s.freshSessionRow(sid), target, hop), err
 		}
 		if sh := s.sharedHost(); sh != nil && sh.IsSharedHostSession(sid) {
@@ -1093,11 +1189,11 @@ func (s *Service) Launch(ctx context.Context, target, entryPath string, seconds 
 			_, _ = sh.SetAppWindowHidden(sid, target, true)
 		}
 		if err := s.directJump(ctx, target); err != nil {
-			clearNativeJumpHookForSession(s.hostControlID(sid))
+			cleanupTwoHopFailure(sid)
 			return annotateLaunch(s.freshSessionRow(sid), target, hop), err
 		}
 		if err := s.waitTargetActive(ctx, sid, target); err != nil {
-			clearNativeJumpHookForSession(s.hostControlID(sid))
+			cleanupTwoHopFailure(sid)
 			return annotateLaunch(s.freshSessionRow(sid), target, hop), err
 		}
 		s.finishTwoHopWindow(ctx, sid, &hop)
@@ -1107,10 +1203,13 @@ func (s *Service) Launch(ctx context.Context, target, entryPath string, seconds 
 	if twoHop {
 		s.logf("正在以二跳模式拉起运行库（跳板 %s → 目标 %s，首次冷启动约需 15~30 秒，请耐心等待）…", launchAppID, target)
 	} else {
-		s.logf("正在拉起运行库与小程序 %s…", target)
+		s.logf("正在以直连模式拉起运行库与小程序 %s（首次冷启动约需 15~30 秒，请耐心等待）…", target)
 	}
 	result, err := launchOnce()
 	if err != nil {
+		if twoHop {
+			clearGlobalNativeJumpHook()
+		}
 		return result, err
 	}
 	sid := sessionID(result)
@@ -1126,7 +1225,13 @@ func (s *Service) Launch(ctx context.Context, target, entryPath string, seconds 
 			return s.waitBridgeReady(ctx, id)
 		}
 		if hasWaiter {
-			return waiter.WaitReady(ctx, id)
+			stopBeat := s.startDirectLaunchHeartbeat(ctx, id)
+			row, werr := waiter.WaitReady(ctx, id)
+			stopBeat()
+			if werr != nil && s.isManuallyClosed(id) {
+				return row, errors.New("启动已中止（会话被主动关闭）")
+			}
+			return row, werr
 		}
 		return result, nil
 	}
@@ -1150,15 +1255,23 @@ func (s *Service) Launch(ctx context.Context, target, entryPath string, seconds 
 	}
 	if !recoverableReadyFailure(reason) {
 		if twoHop {
+			cleanupTwoHopFailure(sid)
 			ready = annotateLaunch(ready, target, hop)
 		}
 		return ready, err
 	}
 
 	s.logf("首次冷启动遇到可恢复异常（%s），正在自动重试一次…", reason)
+	if twoHop {
+		cleanupTwoHopFailure(sid)
+		_ = armNativeJumpHook(target)
+	}
 	_, _ = s.CloseSession(ctx, sid)
 	result, err = launchOnce()
 	if err != nil {
+		if twoHop {
+			clearGlobalNativeJumpHook()
+		}
 		return result, err
 	}
 	sid = sessionID(result)
@@ -1168,6 +1281,7 @@ func (s *Service) Launch(ctx context.Context, target, entryPath string, seconds 
 	ready, err = waitOnce(sid)
 	if err != nil {
 		if twoHop {
+			cleanupTwoHopFailure(sid)
 			ready = annotateLaunch(ready, target, hop)
 		}
 		return ready, err
