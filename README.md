@@ -60,6 +60,7 @@ SHNU-campus-run/
 │   └── gpx-presets/
 │       ├── shnu_fengxian_2km_wgs84.gpx    # 预设 2.05 km 轨迹（WGS-84 GPX 1.1）
 │       └── shnu_fengxian_2km_gcj02.gpx    # 预设 2.05 km 轨迹（GCJ-02 GPX 1.1）
+├── sidecar/route-replay/                   # 旁支实验功能：随机种子路线生成、回放提交与核对（独立于主程序构建）
 ├── LICENSE
 └── README.md
 ```
@@ -137,6 +138,25 @@ powershell -ExecutionPolicy Bypass -File wmpf-campus-run\package-dist.ps1 `
 | 终 | 终点2 (`d2`) | `30.8353060, 121.5174980` | `30.8375840, 121.5131470` |
 
 > 以上 4 个坐标已于 2026-12-02 开放时段实测校准（与预设路线偏差 `0.00 m`）。如学校后续调整打卡点位，可将自定义 GPX 1.1 / JSON 放入 `routes\` 目录选用，也欢迎提交 PR 更新预设。
+
+## 旁支功能：种子路线回放提交
+
+仓库另有独立实验目录 [`sidecar/route-replay/`](sidecar/route-replay/README.md)，与桌面主程序构建/发布解耦。它复用 `route-editor/route-math.js` 的真人运动学引擎，用指定种子生成多组奉贤 2 km GCJ-02 路线，并通过已运行的小程序调试上下文逐组提交 `insertFinishRunning`，同时保存每次响应、次数/里程变化和轨迹落库对比。
+
+入口脚本：
+
+```powershell
+# 1) 本地生成（无网络）
+node sidecar\route-replay\generate_routes.js
+
+# 2) 查看提交计划（默认 dry-run，无网络写）
+python sidecar\route-replay\submit_routes.py --groups sidecar\route-replay\out\groups.json
+
+# 3) 确认后逐组提交（需要桌面助手与目标小程序已就绪）
+python sidecar\route-replay\submit_routes.py --groups sidecar\route-replay\out\groups.json --submit
+```
+
+接口字段、脱敏输出、已实测的重复计数/覆盖路径行为与故障处理见 [`sidecar/route-replay/README.md`](sidecar/route-replay/README.md)；完整逆向记录见 [`REVERSE-NOTES.md`](sidecar/route-replay/REVERSE-NOTES.md)。
 
 ## 致谢
 
