@@ -169,6 +169,6 @@ python sidecar\route-replay\submit_routes.py --groups sidecar\route-replay\out\g
 
 ## License
 
-- 本项目原创部分（路线预设、网页编辑器、前端界面与 CDP 回放控制逻辑）采用 [MIT License](LICENSE) 开源。
+- 本项目原创部分（路线预设、网页编辑器、前端界面与 CDP 回放控制逻辑）采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE) 协议（`LicenseRef-MITNC-1.0`，非 OSI 开源协议）。
 - `wmpf-campus-run/internal/` 等裁切改编自 [WMPFWorkbench-go](https://github.com/yiyihuohuo/WMPFWorkbench-go) 的组件继续遵循 [Apache-2.0 License](wmpf-campus-run/UPSTREAM_WMPF_LICENSE)（附 [`UPSTREAM_WMPF_NOTICE`](wmpf-campus-run/UPSTREAM_WMPF_NOTICE)）。
 - 打包发行时如附带链接 Frida 的观测组件（`wmpf-observer.exe`），请同步遵守 LGPL-2.1-or-later 义务，详见 [`THIRD_PARTY_NOTICES.md`](wmpf-campus-run/THIRD_PARTY_NOTICES.md)。
